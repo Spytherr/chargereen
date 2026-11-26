@@ -1,4 +1,5 @@
 using Chargereen.Api.Clients;
+using Chargereen.Api.Data;
 using Chargereen.Api.Endpoints;
 using Chargereen.Api.Middleware;
 using Chargereen.Api.Services;
@@ -19,6 +20,8 @@ builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddHealthChecks();
+builder.Services.AddChargereenData(builder.Configuration);
+builder.Services.AddScoped<IChargerService, ChargerService>();
 builder.Services.AddScoped<IEnergyMixService, EnergyMixService>();
 builder.Services.AddScoped<IChargingWindowService, ChargingWindowService>();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -34,6 +37,7 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseCors();
 app.MapHealthEndpoints();
+app.MapChargersEndpoints();
 app.MapEnergyEndpoints();
 app.MapChargingEndpoints();
 
