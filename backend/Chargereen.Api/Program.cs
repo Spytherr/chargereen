@@ -19,7 +19,8 @@ builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddHealthChecks();
-builder.Services.AddScoped<EnergyMixService>();
+builder.Services.AddScoped<IEnergyMixService, EnergyMixService>();
+builder.Services.AddScoped<IChargingWindowService, ChargingWindowService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHybridCache();
 builder.Services.AddHttpClient<ICarbonIntensityClient, CarbonIntensityClient>(client =>
@@ -34,6 +35,7 @@ app.UseStatusCodePages();
 app.UseCors();
 app.MapHealthEndpoints();
 app.MapEnergyEndpoints();
+app.MapChargingEndpoints();
 
 if (app.Environment.IsDevelopment())
 {

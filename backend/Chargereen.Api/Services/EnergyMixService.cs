@@ -5,7 +5,7 @@ using Chargereen.Api.Models;
 
 namespace Chargereen.Api.Services;
 
-internal sealed class EnergyMixService(ICarbonIntensityClient client, TimeProvider clock)
+internal sealed class EnergyMixService(ICarbonIntensityClient client, TimeProvider clock) : IEnergyMixService
 {
     public async Task<ServiceResult<DailyEnergyResponse>> GetDailyAsync(CancellationToken ct)
     {

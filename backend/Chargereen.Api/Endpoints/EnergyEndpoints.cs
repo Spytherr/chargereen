@@ -9,7 +9,7 @@ internal static class EnergyEndpoints
     public static void MapEnergyEndpoints(this IEndpointRouteBuilder routes)
     {
         var group = routes.MapGroup("/api/energy").WithTags("Energy");
-        group.MapGet("/daily", async (EnergyMixService service, CancellationToken ct) =>
+        group.MapGet("/daily", async (IEnergyMixService service, CancellationToken ct) =>
         {
             var result = await service.GetDailyAsync(ct);
             return result.ToHttpResult();
