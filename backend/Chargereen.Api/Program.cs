@@ -18,6 +18,8 @@ builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddHealthChecks();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHybridCache();
 builder.Services.AddHttpClient<ICarbonIntensityClient, CarbonIntensityClient>(client =>
 {
     client.BaseAddress = carbonIntensityBaseUri;

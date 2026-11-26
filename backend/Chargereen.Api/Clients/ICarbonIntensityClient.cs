@@ -1,10 +1,10 @@
 using Chargereen.Api.Common;
-using Chargereen.Api.Dtos.CarbonIntensity;
+using Chargereen.Api.Models;
 
 namespace Chargereen.Api.Clients;
 
 internal interface ICarbonIntensityClient
 {
-    Task<ServiceResult<GenerationInterval[]>> GetGenerationAsync(
-        DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken);
+    Task<ServiceResult<GenerationForecast>> GetGenerationAsync(
+        ForecastPeriod period, CancellationToken cancellationToken);
 }

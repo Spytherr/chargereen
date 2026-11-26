@@ -1,7 +1,10 @@
+using System.Text.Json;
+
 namespace Chargereen.Api.Dtos.CarbonIntensity;
 
-internal sealed record GenerationResponse(GenerationInterval[]? Data);
+// Decode each record separately so a bad field in one interval cannot discard an entire day.
+internal sealed record GenerationResponse(JsonElement[]? Data);
 
-internal sealed record GenerationInterval(string? From, string? To, FuelShare[]? GenerationMix);
+internal sealed record GenerationInterval(string? To, FuelShare?[]? GenerationMix);
 
 internal sealed record FuelShare(string? Fuel, decimal? Perc);
