@@ -1,6 +1,7 @@
 using Chargereen.Api.Clients;
 using Chargereen.Api.Endpoints;
 using Chargereen.Api.Middleware;
+using Chargereen.Api.Services;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -18,6 +19,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddHealthChecks();
+builder.Services.AddScoped<EnergyMixService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHybridCache();
 builder.Services.AddHttpClient<ICarbonIntensityClient, CarbonIntensityClient>(client =>
@@ -31,6 +33,7 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseCors();
 app.MapHealthEndpoints();
+app.MapEnergyEndpoints();
 
 if (app.Environment.IsDevelopment())
 {

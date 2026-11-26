@@ -8,10 +8,12 @@ internal sealed class ForecastPeriod
 
     private ForecastPeriod(DateOnly firstDay, int days)
     {
+        FirstDay = firstDay;
         FromUtc = LondonMidnightUtc(firstDay);
         ToUtc = LondonMidnightUtc(firstDay.AddDays(days));
     }
 
+    public DateOnly FirstDay { get; }
     public DateTimeOffset FromUtc { get; }
     public DateTimeOffset ToUtc { get; }
     public int ExpectedSlots => (int)((ToUtc - FromUtc).Ticks / SlotDuration.Ticks);
