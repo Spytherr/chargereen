@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Chargereen.Api/Chargereen.Api.csproj" />
+  <Project Path="Chargereen.Tests/Chargereen.Tests.csproj" />
+</Solution>

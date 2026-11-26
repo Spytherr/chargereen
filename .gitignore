@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+coverage/
+bin/
+obj/
+TestResults/
+.vs/
+*.user
+*.suo
+*.log
+docs
