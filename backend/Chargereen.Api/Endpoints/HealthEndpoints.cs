@@ -14,8 +14,7 @@ public static class HealthEndpoints
             var report = await checks.CheckHealthAsync(ct);
             var result = report.Status == HealthStatus.Healthy
                 ? ServiceResult<HealthResponse>.Success(new("healthy"))
-                : ServiceResult<HealthResponse>.Failure(new(ErrorType.ServiceUnavailable,
-                    "api_unavailable", "The API is unavailable."));
+                : ServiceResult<HealthResponse>.ServiceUnavailable("api_unavailable", "The API is unavailable.");
             return result.ToHttpResult();
         })
         .WithName("GetHealth")

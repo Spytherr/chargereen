@@ -12,5 +12,6 @@ public sealed class ServiceResult<T> where T : class
     public bool IsSuccess => Error is null;
 
     public static ServiceResult<T> Success(T data) => new(data, null);
-    public static ServiceResult<T> Failure(ServiceError error) => new(null, error);
+    public static ServiceResult<T> ServiceUnavailable(string code, string message) =>
+        new(null, new ServiceError(ErrorType.ServiceUnavailable, code, message));
 }
