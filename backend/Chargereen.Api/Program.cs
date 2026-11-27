@@ -9,6 +9,7 @@ using Chargereen.Api.Services;
 using Chargereen.Api.Validators;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.RateLimiting;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -30,15 +31,16 @@ builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadReq
 builder.Services.AddAuthentication(BookingSessionHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, BookingSessionHandler>(BookingSessionHandler.SchemeName, _ => { });
 builder.Services.AddAuthorization();
-var writePermitLimit = builder.Configuration.GetValue("RateLimiting:WritePermitLimit", 30);
-if (writePermitLimit <= 0)
-{
-    throw new InvalidOperationException("RateLimiting:WritePermitLimit must be greater than zero.");
-}
-
 builder.Services.AddRateLimiter(options =>
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests);
+builder.Services.AddOptions<RateLimiterOptions>().Configure<IConfiguration>((options, config) =>
 {
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    var writePermitLimit = config.GetValue("RateLimiting:WritePermitLimit", 30);
+    if (writePermitLimit <= 0)
+    {
+        throw new InvalidOperationException("RateLimiting:WritePermitLimit must be greater than zero.");
+    }
+
     options.AddPolicy("write", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
         {

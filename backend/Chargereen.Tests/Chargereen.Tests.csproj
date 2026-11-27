@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Update="Fixtures/generation-2026-11-24.json" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <ProjectReference Include="../Chargereen.Api/Chargereen.Api.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.14" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
