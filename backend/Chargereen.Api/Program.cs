@@ -1,8 +1,14 @@
+using System.Threading.RateLimiting;
+using Chargereen.Api.Authentication;
 using Chargereen.Api.Clients;
 using Chargereen.Api.Data;
 using Chargereen.Api.Endpoints;
+using Chargereen.Api.Dtos.Reservations;
 using Chargereen.Api.Middleware;
 using Chargereen.Api.Services;
+using Chargereen.Api.Validators;
+using FluentValidation;
+using Microsoft.AspNetCore.Authentication;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,7 +26,29 @@ builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddHealthChecks();
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
+builder.Services.AddAuthentication(BookingSessionHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, BookingSessionHandler>(BookingSessionHandler.SchemeName, _ => { });
+builder.Services.AddAuthorization();
+var writePermitLimit = builder.Configuration.GetValue("RateLimiting:WritePermitLimit", 30);
+if (writePermitLimit <= 0)
+{
+    throw new InvalidOperationException("RateLimiting:WritePermitLimit must be greater than zero.");
+}
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("write", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = writePermitLimit, Window = TimeSpan.FromMinutes(1)
+        }));
+});
 builder.Services.AddChargereenData(builder.Configuration);
+builder.Services.AddScoped<ISessionService, SessionService>();
+builder.Services.AddScoped<IReservationService, ReservationService>();
+builder.Services.AddScoped<IValidator<CreateReservationRequest>, CreateReservationValidator>();
 builder.Services.AddScoped<IChargerService, ChargerService>();
 builder.Services.AddScoped<IEnergyMixService, EnergyMixService>();
 builder.Services.AddScoped<IChargingWindowService, ChargingWindowService>();
@@ -36,8 +64,13 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseCors();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapHealthEndpoints();
 app.MapChargersEndpoints();
+app.MapSessionsEndpoints();
+app.MapReservationsEndpoints();
 app.MapEnergyEndpoints();
 app.MapChargingEndpoints();
 

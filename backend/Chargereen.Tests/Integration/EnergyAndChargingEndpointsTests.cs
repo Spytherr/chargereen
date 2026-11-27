@@ -60,7 +60,7 @@ public class EnergyAndChargingEndpointsTests(WebApplicationFactory<Program> fact
         data.Insert(0, later);
         using var app = WithProvider(request =>
         {
-            Assert.Equal("/generation/2026-11-24T00:00Z/2026-11-26T00:00Z", request.RequestUri!.AbsolutePath);
+            Assert.Equal("/generation/2026-11-23T00:00Z/2026-11-26T00:00Z", request.RequestUri!.AbsolutePath);
             return Json(data.Root.ToJsonString());
         });
         using var client = app.CreateClient();
@@ -76,6 +76,27 @@ public class EnergyAndChargingEndpointsTests(WebApplicationFactory<Program> fact
         Assert.Equal(96, body.GetProperty("expectedSlots").GetInt32());
         Assert.Equal("2026-11-23T12:00:00Z", body.GetProperty("fetchedAt").GetString());
         Assert.False(body.GetProperty("isStale").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Daily_and_optimal_share_one_cached_provider_fetch()
+    {
+        var sample = await ReadSample();
+        var calls = 0;
+        using var app = WithProvider(request =>
+        {
+            Interlocked.Increment(ref calls);
+            Assert.Equal("/generation/2026-11-23T00:00Z/2026-11-26T00:00Z", request.RequestUri!.AbsolutePath);
+            return Json(sample);
+        });
+        using var client = app.CreateClient();
+
+        using var daily = await client.GetAsync("/api/energy/daily");
+        using var optimal = await client.GetAsync("/api/charging/optimal?hours=1");
+
+        Assert.Equal(HttpStatusCode.OK, daily.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, optimal.StatusCode);
+        Assert.Equal(1, calls);
     }
 
     [Fact]

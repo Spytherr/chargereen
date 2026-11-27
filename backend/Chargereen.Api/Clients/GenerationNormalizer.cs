@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
-using System.Globalization;
 using System.Text.Json;
+using Chargereen.Api.Common;
 using Chargereen.Api.Dtos.CarbonIntensity;
 using Chargereen.Api.Models;
 
@@ -8,12 +8,6 @@ namespace Chargereen.Api.Clients;
 
 internal static class GenerationNormalizer
 {
-    private static readonly string[] TimestampFormats =
-    [
-        "yyyy-MM-dd'T'HH:mm'Z'", "yyyy-MM-dd'T'HH:mmzzz",
-        "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz"
-    ];
-
     public static ImmutableArray<GenerationSlot> Normalize(
         JsonElement[] records, ForecastPeriod period, ILogger logger)
     {
@@ -23,7 +17,7 @@ internal static class GenerationNormalizer
         foreach (var record in records)
         {
             if (record.ValueKind != JsonValueKind.Object || !record.TryGetProperty("from", out var start) ||
-                start.ValueKind != JsonValueKind.String || !TryReadUtc(start.GetString(), out var from))
+                start.ValueKind != JsonValueKind.String || !UtcInstant.TryParse(start.GetString(), out var from))
             {
                 rejected++;
                 continue;
@@ -64,7 +58,7 @@ internal static class GenerationNormalizer
             return null;
         }
 
-        if (interval?.GenerationMix is null || !TryReadUtc(interval.To, out var to) ||
+        if (interval?.GenerationMix is null || !UtcInstant.TryParse(interval.To, out var to) ||
             from.Ticks % ForecastPeriod.SlotDuration.Ticks != 0 || to - from != ForecastPeriod.SlotDuration)
             return null;
 
@@ -83,8 +77,4 @@ internal static class GenerationNormalizer
 
         return new GenerationSlot(from, to, mix.ToImmutable());
     }
-
-    private static bool TryReadUtc(string? text, out DateTimeOffset value) =>
-        DateTimeOffset.TryParseExact(text, TimestampFormats, CultureInfo.InvariantCulture,
-            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out value);
 }

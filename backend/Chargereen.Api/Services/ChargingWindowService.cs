@@ -9,13 +9,17 @@ internal sealed class ChargingWindowService(ICarbonIntensityClient client, TimeP
 {
     public async Task<ServiceResult<OptimalChargingResponse>> GetOptimalAsync(int hours, CancellationToken ct)
     {
-        var forecast = await client.GetGenerationAsync(ForecastPeriod.ForCharging(clock), ct);
-        return forecast.Map(data => FindBestWindow(data, hours));
+        var chargingPeriod = ForecastPeriod.ForCharging(clock);
+        var forecast = await client.GetGenerationAsync(ForecastPeriod.ForEnergyMix(clock), ct);
+        return forecast.Map(data => FindBestWindow(data, chargingPeriod, hours));
     }
 
-    private static OptimalChargingResponse FindBestWindow(GenerationForecast forecast, int hours)
+    private static OptimalChargingResponse FindBestWindow(
+        GenerationForecast forecast, ForecastPeriod period, int hours)
     {
-        var slots = forecast.Slots;
+        var slots = forecast.Slots
+            .Where(slot => slot.From >= period.FromUtc && slot.To <= period.ToUtc)
+            .ToArray();
         var requiredSlots = hours * 2;
         var start = 0;
         var sum = 0m;
@@ -47,6 +51,6 @@ internal sealed class ChargingWindowService(ICarbonIntensityClient client, TimeP
         return new OptimalChargingResponse(
             bestStart.HasValue ? "found" : "insufficientData", hours,
             bestStart, bestStart?.AddHours(hours), bestSum / requiredSlots,
-            forecast.AvailableSlots, forecast.ExpectedSlots, false, forecast.FetchedAt.UtcDateTime);
+            slots.Length, period.ExpectedSlots, false, forecast.FetchedAt.UtcDateTime);
     }
 }
