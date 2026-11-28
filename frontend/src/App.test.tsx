@@ -118,8 +118,10 @@ describe('Smart Charging — Optimal Window', () => {
     expect(screen.getByText(/86 \/ 96 slots/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: /book this window/i }))
-    expect(await screen.findByText('Pre-selected from Smart Charging')).toBeInTheDocument()
-    expect(screen.getByText(/Duration: 3h/)).toBeInTheDocument()
+    expect(await screen.findByText(/Pre-filled from your/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/date \(uk\)/i)).toHaveValue('2026-11-27')
+    expect(screen.getByLabelText(/start time \(uk, 24h\)/i)).toHaveValue('23:30')
+    expect(screen.getByRole('radio', { name: /3h/i })).toHaveAttribute('aria-checked', 'true')
   })
 
   it('fetches a new optimal window when the user changes charging hours', async () => {

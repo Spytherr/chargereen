@@ -1,6 +1,32 @@
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import { API_BASE_URL, type DailyEnergyResponse, type OptimalChargingResponse } from '../lib/api'
+import {
+  API_BASE_URL,
+  type ChargerResponse,
+  type DailyEnergyResponse,
+  type OptimalChargingResponse,
+} from '../lib/api'
+
+export const sampleChargers: ChargerResponse[] = [
+  {
+    id: '00000000-0000-4000-8000-000000000003',
+    name: 'Birmingham Station',
+    location: 'Birmingham',
+    powerKw: 22,
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000001',
+    name: 'London Central',
+    location: 'London',
+    powerKw: 150,
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000002',
+    name: 'Manchester Hub',
+    location: 'Manchester',
+    powerKw: 50,
+  },
+]
 
 export const sampleDailyEnergy: DailyEnergyResponse = {
   timeZone: 'Europe/London',
@@ -89,6 +115,12 @@ export const defaultHandlers = [
       ).toISOString(),
     })
   }),
+  http.get(`${API_BASE_URL}/api/chargers`, () => HttpResponse.json(sampleChargers)),
+  http.get(`${API_BASE_URL}/api/chargers/:id/reservations`, () => HttpResponse.json([])),
+  http.post(`${API_BASE_URL}/api/sessions`, () =>
+    HttpResponse.json({ token: 'A'.repeat(64) }, { status: 201 }),
+  ),
+  http.get(`${API_BASE_URL}/api/reservations`, () => HttpResponse.json([])),
 ]
 
 export const server = setupServer(...defaultHandlers)

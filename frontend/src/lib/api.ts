@@ -75,10 +75,50 @@ export interface OptimalChargingResponse {
   fetchedAt: string
 }
 
+export interface ChargerResponse {
+  id: string
+  name: string
+  location: string
+  powerKw: number
+}
+
+export interface OccupiedInterval {
+  chargerId: string
+  startAt: string
+  endAt: string
+}
+
+export interface SessionResponse {
+  token: string
+}
+
+export type ReservationStatus = 'upcoming' | 'inProgress' | 'completed' | 'cancelled'
+
+export interface ReservationResponse {
+  id: string
+  chargerId: string
+  chargerName: string
+  startAt: string
+  endAt: string
+  durationHours: number
+  status: ReservationStatus
+}
+
+export interface CreateReservationRequest {
+  chargerId: string
+  startAt: string
+  durationHours: number
+}
+
 export const queryKeys = {
   health: ['health'] as const,
   dailyEnergy: ['energy', 'daily'] as const,
   optimalCharging: (hours: number) => ['charging', 'optimal', hours] as const,
+  chargers: ['chargers'] as const,
+  chargerOccupancyRoot: (chargerId: string) => ['chargers', chargerId, 'occupancy'] as const,
+  chargerOccupancy: (chargerId: string, from: string, to: string) =>
+    ['chargers', chargerId, 'occupancy', from, to] as const,
+  reservations: ['reservations'] as const,
 }
 
 async function parseErrorResponse(response: Response): Promise<ApiError> {
@@ -92,12 +132,23 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
     payload = null
   }
 
+  const firstFieldError = payload?.errors
+    ? Object.values(payload.errors).flat().find(Boolean)
+    : undefined
+
   const message =
     payload?.detail ??
+    firstFieldError ??
     payload?.title ??
-    (response.status === 503
-      ? 'The forecast service is temporarily unavailable. Please try again shortly.'
-      : `Request failed with status ${response.status}.`)
+    (response.status === 401
+      ? 'Your booking session is no longer valid.'
+      : response.status === 409
+        ? 'This charger is already reserved for the selected time.'
+        : response.status === 429
+          ? 'Too many requests. Please wait a moment and try again.'
+          : response.status === 503
+            ? 'The forecast service is temporarily unavailable. Please try again shortly.'
+            : `Request failed with status ${response.status}.`)
 
   return new ApiError({
     message,
@@ -109,21 +160,40 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
   })
 }
 
-export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'DELETE'
+  body?: unknown
+  token?: string
+  signal?: AbortSignal
+}
+
+async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { method = 'GET', body, token, signal } = options
   const timeoutSignal =
     typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-      ? AbortSignal.timeout(10000)
+      ? AbortSignal.timeout(15000)
       : undefined
   const combinedSignal =
     signal && timeoutSignal && typeof AbortSignal.any === 'function'
       ? AbortSignal.any([signal, timeoutSignal])
       : signal ?? timeoutSignal
 
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+  }
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+  }
+  if (token) {
+    headers.Authorization = `Bearer ${token}`
+  }
+
   let response: Response
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: combinedSignal,
     })
   } catch (error) {
@@ -141,6 +211,10 @@ export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> 
     throw await parseErrorResponse(response)
   }
 
+  if (response.status === 204) {
+    return undefined as T
+  }
+
   try {
     return (await response.json()) as T
   } catch {
@@ -149,6 +223,25 @@ export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> 
       status: response.status,
     })
   }
+}
+
+export function apiGet<T>(path: string, signal?: AbortSignal, token?: string): Promise<T> {
+  return apiRequest<T>(path, { method: 'GET', signal, token })
+}
+
+export function apiPost<T>(
+  path: string,
+  body?: unknown,
+  options?: { token?: string; signal?: AbortSignal },
+): Promise<T> {
+  return apiRequest<T>(path, { method: 'POST', body, ...options })
+}
+
+export function apiDelete(
+  path: string,
+  options?: { token?: string; signal?: AbortSignal },
+): Promise<void> {
+  return apiRequest<void>(path, { method: 'DELETE', ...options })
 }
 
 export function getErrorMessage(error: unknown, fallback: string): string {
