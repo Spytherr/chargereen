@@ -127,7 +127,7 @@ export function OptimalWindowCard({
     <section
       aria-live="polite"
       aria-label="Recommended charging window"
-      className="rounded-2xl border border-emerald-brand/55 bg-gradient-to-b from-emerald-soft/45 via-surface to-surface p-6 shadow-[0_1px_3px_rgba(15,23,42,0.05)] ring-1 ring-emerald-brand/20 sm:p-8"
+      className="rounded-2xl border border-emerald-brand/65 bg-surface p-6 shadow-[0_1px_3px_rgba(15,23,42,0.05)] ring-1 ring-emerald-brand/25 sm:p-8 dark:shadow-[0_1px_0_rgba(255,255,255,0.03),0_10px_28px_rgba(0,0,0,0.45)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">

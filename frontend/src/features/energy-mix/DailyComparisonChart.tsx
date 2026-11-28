@@ -48,7 +48,7 @@ function MixTooltip({ active, payload, orderedFuelKeys }: CustomTooltipProps) {
         <p className="pt-2.5 text-ink-subtle">No generation forecast data available.</p>
       ) : (
         <div className="mt-2.5 space-y-2">
-          <div className="flex items-center justify-between rounded-lg bg-emerald-soft/70 px-2.5 py-1.5 font-semibold text-emerald-brand-active tabular-nums">
+          <div className="flex items-center justify-between rounded-lg bg-emerald-soft/70 px-2.5 py-1.5 font-semibold text-emerald-ink tabular-nums">
             <span>Clean energy total</span>
             <span>{formatPercent(day.cleanEnergyPercentage)}</span>
           </div>
@@ -145,22 +145,22 @@ export function DailyComparisonChart({ days, orderedFuelKeys }: DailyComparisonC
               margin={{ top: 8, right: 12, left: -12, bottom: 4 }}
               barCategoryGap="26%"
             >
-              <CartesianGrid strokeDasharray="3 3" stroke="#dde7dc" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
               <XAxis
                 dataKey="label"
-                tick={{ fill: '#354c45', fontSize: 12, fontWeight: 600 }}
-                axisLine={{ stroke: '#ccd8cb' }}
+                tick={{ fill: 'var(--color-ink-muted)', fontSize: 12, fontWeight: 600 }}
+                axisLine={{ stroke: 'var(--color-border-strong)' }}
                 tickLine={false}
               />
               <YAxis
                 domain={[0, yAxisMax]}
                 tickFormatter={(value: number) => `${value}%`}
-                tick={{ fill: '#5b726a', fontSize: 12 }}
+                tick={{ fill: 'var(--color-ink-subtle)', fontSize: 12 }}
                 axisLine={false}
                 tickLine={false}
               />
               <Tooltip
-                cursor={{ fill: 'rgba(18, 55, 47, 0.04)' }}
+                cursor={{ fill: 'var(--color-chart-hover)' }}
                 content={<MixTooltip orderedFuelKeys={orderedFuelKeys} />}
               />
               {orderedFuelKeys.map((fuelKey, idx) => {
@@ -184,7 +184,7 @@ export function DailyComparisonChart({ days, orderedFuelKeys }: DailyComparisonC
 
         <div className="grid gap-3 rounded-xl border border-border/80 bg-canvas/60 p-3.5 text-xs sm:grid-cols-2">
           <div>
-            <p className="mb-2 font-semibold tracking-wide text-emerald-brand-active uppercase">
+            <p className="mb-2 font-semibold tracking-wide text-emerald-ink uppercase">
               Clean energy sources
             </p>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5">
@@ -260,7 +260,7 @@ export function DailyComparisonChart({ days, orderedFuelKeys }: DailyComparisonC
                         />
                         <span>{meta.label}</span>
                         {meta.isClean && (
-                          <span className="rounded bg-emerald-soft px-1.5 py-0.5 text-[10px] font-semibold text-emerald-brand-active">
+                          <span className="rounded bg-emerald-soft px-1.5 py-0.5 text-[10px] font-semibold text-emerald-ink">
                             Clean
                           </span>
                         )}
@@ -282,7 +282,7 @@ export function DailyComparisonChart({ days, orderedFuelKeys }: DailyComparisonC
               })}
             </tbody>
             <tfoot>
-              <tr className="border-t-2 border-border bg-emerald-soft/45 font-bold text-emerald-brand-active">
+              <tr className="border-t-2 border-border bg-emerald-soft/45 font-bold text-emerald-ink">
                 <th scope="row" className="px-4 py-3">
                   Total clean energy
                 </th>

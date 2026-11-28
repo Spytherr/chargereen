@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { API_BASE_URL, type DailyEnergyResponse, type OptimalChargingResponse } from './lib/api'
 import { crossesUkMidnight, formatUkTimeWithZone } from './lib/ukTime'
 import { renderApp } from './test/renderApp'
@@ -250,5 +250,36 @@ describe('UK time zone formatting', () => {
     expect(crossesUkMidnight('2026-07-10T22:30:00Z', '2026-07-11T00:30:00Z')).toBe(true)
     // 23:30 UTC in July is already 00:30 BST the next UK day -> same UK day as 01:30 UTC (02:30 BST).
     expect(crossesUkMidnight('2026-07-10T23:30:00Z', '2026-07-11T01:30:00Z')).toBe(false)
+  })
+})
+
+describe('Theme switching', () => {
+  it('follows system dark preference by default and persists manual toggles', async () => {
+    const matchMediaMock = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(prefers-color-scheme: dark)',
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    vi.stubGlobal('matchMedia', matchMediaMock)
+
+    try {
+      const user = userEvent.setup()
+      renderApp(['/'])
+
+      expect(document.documentElement).toHaveClass('dark')
+      const toLight = screen.getByRole('button', { name: /switch to light mode/i })
+
+      await user.click(toLight)
+      expect(document.documentElement).not.toHaveClass('dark')
+      expect(window.localStorage.getItem('chargereen.theme')).toBe('light')
+
+      const toDark = screen.getByRole('button', { name: /switch to dark mode/i })
+      await user.click(toDark)
+      expect(document.documentElement).toHaveClass('dark')
+      expect(window.localStorage.getItem('chargereen.theme')).toBe('dark')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

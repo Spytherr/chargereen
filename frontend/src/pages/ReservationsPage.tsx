@@ -30,7 +30,7 @@ export function ReservationsPage() {
         <Card className="border-emerald-border bg-emerald-soft/45">
           <CardContent className="flex flex-col gap-2 pt-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
-              <p className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-emerald-brand-active uppercase">
+              <p className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-emerald-ink uppercase">
                 <Sparkles className="h-3.5 w-3.5 text-emerald-brand" aria-hidden="true" />
                 Pre-selected from Smart Charging
               </p>

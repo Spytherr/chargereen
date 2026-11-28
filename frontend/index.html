@@ -15,6 +15,19 @@
       rel="stylesheet"
     />
     <title>Chargereen · Charge smarter. Drive greener.</title>
+    <script>
+      ;(() => {
+        try {
+          const saved = localStorage.getItem('chargereen.theme')
+          const dark =
+            saved === 'dark' ||
+            (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+          if (dark) document.documentElement.classList.add('dark')
+        } catch {
+          // Ignore storage/matchMedia errors before hydration.
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

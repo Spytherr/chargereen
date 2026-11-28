@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -13,6 +14,7 @@
   --color-emerald-brand: #1b7d5a;
   --color-emerald-brand-hover: #166a4c;
   --color-emerald-brand-active: #12583f;
+  --color-emerald-ink: #12583f;
   --color-emerald-soft: #e4f4ed;
   --color-emerald-border: #9fd7be;
 
@@ -27,9 +29,49 @@
   --color-ink: #0f172a;
   --color-ink-muted: #475569;
   --color-ink-subtle: #64748b;
+  --color-chart-hover: rgba(15, 23, 42, 0.04);
+  --color-scrollbar-thumb: rgba(15, 23, 42, 0.22);
+  --color-scrollbar-thumb-hover: rgba(27, 125, 90, 0.55);
+  --color-scrollbar-thumb-active: rgba(27, 125, 90, 0.78);
 }
 
 @layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --color-canvas: #020304;
+    --color-surface: #0d1216;
+    --color-surface-subtle: #151c23;
+    --color-border: #222c36;
+    --color-border-strong: #374656;
+
+    --color-emerald-brand: #22a878;
+    --color-emerald-brand-hover: #1c8f66;
+    --color-emerald-brand-active: #167654;
+    --color-emerald-ink: #6ee7b7;
+    --color-emerald-soft: #0d241d;
+    --color-emerald-border: #1d5743;
+
+    --color-amber-soft: #261d0d;
+    --color-amber-border: #5c4318;
+    --color-amber-ink: #fbbf24;
+
+    --color-danger-soft: #291310;
+    --color-danger-border: #693126;
+    --color-danger-ink: #fca5a5;
+
+    --color-ink: #f8fafc;
+    --color-ink-muted: #a6b4c2;
+    --color-ink-subtle: #7f90a1;
+    --color-chart-hover: rgba(248, 250, 252, 0.06);
+    --color-scrollbar-thumb: rgba(248, 250, 252, 0.18);
+    --color-scrollbar-thumb-hover: rgba(34, 168, 120, 0.55);
+    --color-scrollbar-thumb-active: rgba(34, 168, 120, 0.8);
+  }
+
   html {
     background-color: var(--color-canvas);
     color: var(--color-ink);
@@ -37,15 +79,50 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     scroll-behavior: smooth;
+    scrollbar-gutter: stable;
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    html {
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-scrollbar-thumb) transparent;
+    }
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--color-scrollbar-thumb);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-scrollbar-thumb-hover);
+  }
+
+  ::-webkit-scrollbar-thumb:active {
+    background-color: var(--color-scrollbar-thumb-active);
+  }
+
+  ::-webkit-scrollbar-button,
+  ::-webkit-scrollbar-corner {
+    display: none;
+    background: transparent;
   }
 
   body {
     margin: 0;
     min-height: 100vh;
-    background-image:
-      radial-gradient(circle at 12% 0%, rgba(31, 138, 101, 0.08), transparent 36%),
-      radial-gradient(circle at 92% 4%, rgba(47, 111, 163, 0.06), transparent 32%);
-    background-attachment: fixed;
+    background-color: var(--color-canvas);
   }
 
   h1,

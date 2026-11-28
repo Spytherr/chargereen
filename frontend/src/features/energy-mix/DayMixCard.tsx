@@ -27,8 +27,8 @@ export function DayMixCard({ day, index, summary }: DayMixCardProps) {
       className={cn(
         'relative flex flex-col justify-between p-5 transition-shadow sm:p-6',
         isCleanestComplete &&
-          'border-emerald-brand/70 bg-gradient-to-b from-emerald-soft/45 via-surface to-surface ring-1 ring-emerald-brand/30',
-        isUnavailable && 'bg-surface/75 opacity-95',
+          'border-emerald-brand/75 bg-surface ring-1 ring-emerald-brand/30',
+        isUnavailable && 'bg-surface/85 opacity-95',
       )}
     >
       <div>

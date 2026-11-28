@@ -1,12 +1,141 @@
-import { BarChart3, CalendarClock, Clock, Zap } from 'lucide-react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { BarChart3, CalendarClock, Clock, Moon, Sun, Zap } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { cn } from '../lib/cn'
+import { useTheme } from '../lib/theme'
 
 const navItems = [
   { to: '/', label: 'Dashboard', icon: BarChart3, end: true },
   { to: '/smart-charging', label: 'Smart Charging', icon: Zap, end: false },
   { to: '/reservations', label: 'Reservations', icon: CalendarClock, end: false },
 ] as const
+
+function getActiveNavIndex(pathname: string): number {
+  if (pathname.startsWith('/smart-charging')) return 1
+  if (pathname.startsWith('/reservations')) return 2
+  return 0
+}
+
+function SlidingNavTabs({
+  ariaLabel,
+  mobile = false,
+  className,
+}: {
+  ariaLabel: string
+  mobile?: boolean
+  className?: string
+}) {
+  const { pathname } = useLocation()
+  const activeIndex = getActiveNavIndex(pathname)
+  const activeIndexRef = useRef(activeIndex)
+  const containerRef = useRef<HTMLElement | null>(null)
+  const indicatorRef = useRef<HTMLSpanElement | null>(null)
+  const itemRefs = useRef<Array<HTMLAnchorElement | null>>([])
+  const hasMeasuredRef = useRef(false)
+  const lastContainerWidthRef = useRef(0)
+
+  const positionIndicator = (index: number, animate: boolean) => {
+    const indicator = indicatorRef.current
+    const activeEl = itemRefs.current[index]
+    if (!indicator || !activeEl || activeEl.offsetWidth === 0) return
+
+    if (!animate) {
+      indicator.style.transition = 'none'
+      indicator.style.width = `${activeEl.offsetWidth}px`
+      indicator.style.transform = `translate3d(${activeEl.offsetLeft}px, 0, 0)`
+      indicator.style.opacity = '1'
+      void indicator.offsetWidth
+      indicator.style.transition = ''
+      hasMeasuredRef.current = true
+      return
+    }
+
+    indicator.style.transition = ''
+    indicator.style.width = `${activeEl.offsetWidth}px`
+    indicator.style.transform = `translate3d(${activeEl.offsetLeft}px, 0, 0)`
+    indicator.style.opacity = '1'
+  }
+
+  useLayoutEffect(() => {
+    activeIndexRef.current = activeIndex
+    positionIndicator(activeIndex, hasMeasuredRef.current)
+  }, [activeIndex])
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container || typeof ResizeObserver === 'undefined') return
+
+    lastContainerWidthRef.current = container.clientWidth
+    const observer = new ResizeObserver(() => {
+      const nextWidth = container.clientWidth
+      if (nextWidth === 0 || nextWidth === lastContainerWidthRef.current) return
+      lastContainerWidthRef.current = nextWidth
+      positionIndicator(activeIndexRef.current, false)
+    })
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <nav
+      ref={containerRef}
+      aria-label={ariaLabel}
+      className={cn(
+        'relative rounded-full border border-border bg-surface p-1 shadow-[0_1px_2px_rgba(12,38,32,0.04)]',
+        mobile ? 'grid grid-cols-3' : 'items-center gap-1',
+        className,
+      )}
+    >
+      <span
+        ref={indicatorRef}
+        aria-hidden="true"
+        style={{ opacity: 0 }}
+        className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full bg-emerald-brand shadow-xs transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+      />
+      {navItems.map(({ to, label, icon: Icon, end }, index) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={end}
+          ref={(el) => {
+            itemRefs.current[index] = el
+          }}
+          className={({ isActive }) =>
+            cn(
+              'relative z-10 inline-flex items-center justify-center rounded-full font-semibold transition-colors duration-200',
+              mobile ? 'min-h-10 gap-1.5 px-2.5 py-2 text-xs' : 'gap-2 px-4 py-2 text-sm',
+              isActive ? 'text-white' : 'text-ink-muted hover:text-ink',
+            )
+          }
+        >
+          <Icon className={mobile ? 'h-3.5 w-3.5 shrink-0' : 'h-4 w-4 shrink-0'} aria-hidden="true" />
+          <span className="truncate">{label}</span>
+        </NavLink>
+      ))}
+    </nav>
+  )
+}
+
+function ThemeToggle() {
+  const { resolvedTheme, toggleTheme } = useTheme()
+  const isDark = resolvedTheme === 'dark'
+
+  return (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-ink-muted transition-colors hover:border-border-strong hover:bg-surface-subtle hover:text-ink"
+    >
+      {isDark ? (
+        <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
+      ) : (
+        <Moon className="h-4 w-4" aria-hidden="true" />
+      )}
+    </button>
+  )
+}
 
 export function Layout() {
   return (
@@ -18,46 +147,32 @@ export function Layout() {
         Skip to main content
       </a>
 
-      <header className="sticky top-0 z-30 border-b border-border/90 bg-canvas/85 backdrop-blur-md">
+      <header className="sticky top-0 z-30 bg-canvas/75 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
           <Link
             to="/"
             aria-label="Chargereen"
-            className="rounded-lg font-[var(--font-display)] text-xl font-extrabold tracking-tight transition-opacity hover:opacity-85 sm:text-2xl"
+            className="group rounded-lg font-[var(--font-display)] text-xl font-extrabold tracking-tight sm:text-2xl"
           >
             <span aria-hidden="true">
-              <span className="text-slate-900">Char</span>
-              <span className="text-emerald-brand">g</span>
-              <span className="text-slate-900">e</span>
-              <span className="text-emerald-brand">reen</span>
+              <span className="text-ink transition-[color,text-shadow] duration-200 group-hover:[text-shadow:0_0_12px_rgba(27,125,90,0.28)] dark:group-hover:text-white dark:group-hover:[text-shadow:0_0_14px_rgba(248,250,252,0.45)]">
+                Char
+              </span>
+              <span className="text-emerald-brand transition-[color,text-shadow] duration-200 group-hover:text-[#23a374] group-hover:[text-shadow:0_0_14px_rgba(34,168,120,0.55)] dark:group-hover:text-emerald-400 dark:group-hover:[text-shadow:0_0_18px_rgba(52,211,153,0.75)]">
+                g
+              </span>
+              <span className="text-ink transition-[color,text-shadow] duration-200 group-hover:[text-shadow:0_0_12px_rgba(27,125,90,0.28)] dark:group-hover:text-white dark:group-hover:[text-shadow:0_0_14px_rgba(248,250,252,0.45)]">
+                e
+              </span>
+              <span className="text-emerald-brand transition-[color,text-shadow] duration-200 group-hover:text-[#23a374] group-hover:[text-shadow:0_0_14px_rgba(34,168,120,0.55)] dark:group-hover:text-emerald-400 dark:group-hover:[text-shadow:0_0_18px_rgba(52,211,153,0.75)]">
+                reen
+              </span>
             </span>
           </Link>
 
-          <nav
-            aria-label="Primary navigation"
-            className="hidden items-center gap-1 rounded-full border border-border bg-surface p-1 shadow-[0_1px_2px_rgba(12,38,32,0.04)] md:flex"
-          >
-            {navItems.map(({ to, label, icon: Icon, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) =>
-                  cn(
-                    'inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors',
-                    isActive
-                      ? 'bg-emerald-brand text-white shadow-xs'
-                      : 'text-ink-muted hover:bg-surface-subtle hover:text-ink',
-                  )
-                }
-              >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                {label}
-              </NavLink>
-            ))}
-          </nav>
+          <SlidingNavTabs ariaLabel="Primary navigation" className="hidden md:flex" />
 
-          <div className="flex items-center">
+          <div className="flex items-center gap-2">
             <span
               className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-2.5 py-1 text-xs font-medium text-ink-muted"
               title="All forecast dates and charging windows are displayed in UK time (Europe/London)"
@@ -66,34 +181,17 @@ export function Layout() {
               <span className="hidden sm:inline">UK Time (Europe/London)</span>
               <span className="sm:hidden">UK Time</span>
             </span>
+            <ThemeToggle />
           </div>
         </div>
 
-        <nav
-          aria-label="Mobile navigation"
-          className="border-t border-border/70 bg-surface/90 px-2 py-1.5 md:hidden"
-        >
-          <div className="mx-auto grid max-w-md grid-cols-3 gap-1">
-            {navItems.map(({ to, label, icon: Icon, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) =>
-                  cn(
-                    'flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition-colors',
-                    isActive
-                      ? 'bg-emerald-brand text-white'
-                      : 'text-ink-muted hover:bg-surface-subtle hover:text-ink',
-                  )
-                }
-              >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                <span>{label}</span>
-              </NavLink>
-            ))}
-          </div>
-        </nav>
+        <div className="px-4 pb-3 md:hidden">
+          <SlidingNavTabs
+            ariaLabel="Mobile navigation"
+            mobile
+            className="mx-auto max-w-md"
+          />
+        </div>
       </header>
 
       <main
@@ -103,7 +201,7 @@ export function Layout() {
         <Outlet />
       </main>
 
-      <footer className="mt-10 border-t border-border/80 bg-surface/70">
+      <footer className="mt-10 bg-canvas">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-ink-subtle sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <p className="font-medium text-ink-muted">
             Chargereen · Charge smarter. Drive greener.

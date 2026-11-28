@@ -6,7 +6,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        'rounded-2xl border border-border bg-surface shadow-[0_1px_2px_rgba(12,38,32,0.04)]',
+        'rounded-2xl border border-border bg-surface shadow-[0_1px_2px_rgba(12,38,32,0.04)] dark:shadow-[0_1px_0_rgba(255,255,255,0.03),0_10px_28px_rgba(0,0,0,0.45)]',
         className,
       )}
       {...props}
@@ -39,7 +39,7 @@ export type BadgeVariant = 'default' | 'emerald' | 'amber' | 'danger'
 
 const badgeStyles: Record<BadgeVariant, string> = {
   default: 'border-border bg-surface-subtle text-ink-muted',
-  emerald: 'border-emerald-border bg-emerald-soft text-emerald-brand-active',
+  emerald: 'border-emerald-border bg-emerald-soft text-emerald-ink',
   amber: 'border-amber-border bg-amber-soft text-amber-ink',
   danger: 'border-danger-border bg-danger-soft text-danger-ink',
 }

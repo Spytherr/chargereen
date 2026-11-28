@@ -20,6 +20,8 @@ beforeAll(() => {
 afterEach(() => {
   cleanup()
   server.resetHandlers()
+  document.documentElement.classList.remove('dark')
+  window.localStorage.clear()
 })
 
 afterAll(() => {
