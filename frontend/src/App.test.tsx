@@ -1,27 +1,254 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
-import App from './App'
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { describe, expect, it } from 'vitest'
+import { API_BASE_URL, type DailyEnergyResponse, type OptimalChargingResponse } from './lib/api'
+import { crossesUkMidnight, formatUkTimeWithZone } from './lib/ukTime'
+import { renderApp } from './test/renderApp'
+import { sampleDailyEnergy, server } from './test/server'
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+describe('Dashboard — UK Energy Mix', () => {
+  it('displays three days, highlights the cleanest full day, and works without creating a session', async () => {
+    renderApp(['/'])
 
-it('reads the health endpoint and shows the result', async () => {
-  const fetchHealth = vi.fn().mockResolvedValue(Response.json({ status: 'healthy' }))
-  vi.stubGlobal('fetch', fetchHealth)
-  render(<App />)
-  expect(screen.getByRole('status').textContent).toBe('Checking connection…')
-  expect(await screen.findByText('Connected')).toBeDefined()
-  expect(fetchHealth).toHaveBeenCalledWith(expect.stringMatching(/\/health$/), expect.any(Object))
+    const summary = await screen.findByRole('region', { name: /three-day clean energy summary/i })
+    expect(within(summary).getByText('78.4%')).toBeInTheDocument()
+    expect(within(summary).getByText('66.0%')).toBeInTheDocument()
+    expect(within(summary).getByText('68.4%')).toBeInTheDocument()
+    expect(within(summary).getByText('Cleanest full day')).toBeInTheDocument()
+    expect(within(summary).getByText('38 / 48 slots')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Chargereen' })).toBeInTheDocument()
+
+    // Breakdown table acts as both precision view and chart text alternative.
+    const table = screen.getByRole('table')
+    expect(within(table).getByText('Wind')).toBeInTheDocument()
+    expect(within(table).getByText('48.2%')).toBeInTheDocument()
+    expect(within(table).getByText('Total clean energy')).toBeInTheDocument()
+  })
+
+  it('shows N/A for unavailable days and marks a higher partial day without crowning it a full-day winner', async () => {
+    const partialLeaderPayload: DailyEnergyResponse = {
+      timeZone: 'Europe/London',
+      fetchedAt: '2026-11-26T12:00:00Z',
+      isStale: true,
+      days: [
+        sampleDailyEnergy.days[0], // complete, 66.0%
+        {
+          date: '2026-11-27',
+          generationMix: {
+            ...sampleDailyEnergy.days[1].generationMix!,
+            tidal: null,
+          },
+          cleanEnergyPercentage: 82.5,
+          availableSlots: 20,
+          expectedSlots: 48,
+          status: 'partial',
+        },
+        {
+          date: '2026-11-28',
+          generationMix: null,
+          cleanEnergyPercentage: null,
+          availableSlots: 0,
+          expectedSlots: 48,
+          status: 'unavailable',
+        },
+      ],
+    }
+
+    server.use(
+      http.get(`${API_BASE_URL}/api/energy/daily`, () => HttpResponse.json(partialLeaderPayload)),
+    )
+
+    renderApp(['/'])
+
+    const summary = await screen.findByRole('region', { name: /three-day clean energy summary/i })
+    expect(within(summary).getByText('82.5%')).toBeInTheDocument()
+    expect(within(summary).getByText('Cleanest full day')).toBeInTheDocument()
+    expect(within(summary).getByText('Highest so far (partial)')).toBeInTheDocument()
+    expect(screen.getByText('Showing cached forecast (stale)')).toBeInTheDocument()
+    expect(within(summary).getByText('Unavailable')).toBeInTheDocument()
+    expect(within(summary).getByText('N/A')).toBeInTheDocument()
+    expect(within(summary).getByText('0 / 48 slots')).toBeInTheDocument()
+    const table = screen.getByRole('table')
+    const tidalRow = within(table).getByText('Tidal').closest('tr')!
+    expect(within(tidalRow).getAllByText('N/A')).toHaveLength(3)
+  })
+
+  it('renders an error alert on provider failure and recovers when retrying', async () => {
+    let attempts = 0
+    server.use(
+      http.get(`${API_BASE_URL}/api/energy/daily`, () => {
+        attempts += 1
+        if (attempts === 1) {
+          return HttpResponse.json(
+            {
+              status: 503,
+              detail: 'Generation data is unavailable.',
+              code: 'forecast_unavailable',
+            },
+            { status: 503, headers: { 'content-type': 'application/problem+json' } },
+          )
+        }
+        return HttpResponse.json(sampleDailyEnergy)
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderApp(['/'])
+
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText('Generation data is unavailable.')).toBeInTheDocument()
+
+    await user.click(within(alert).getByRole('button', { name: /try again/i }))
+    const summary = await screen.findByRole('region', { name: /three-day clean energy summary/i })
+    expect(within(summary).getByText('78.4%')).toBeInTheDocument()
+    expect(attempts).toBe(2)
+  })
 })
 
-it.each([
-  ['network failure', () => Promise.reject(new TypeError('Offline'))],
-  ['HTTP error', () => Promise.resolve(new Response(null, { status: 503 }))],
-  ['unexpected payload', () => Promise.resolve(Response.json({}))],
-])('can retry after %s', async (_label, fail) => {
-  const fetchHealth = vi.fn().mockImplementationOnce(fail)
-    .mockResolvedValueOnce(Response.json({ status: 'healthy' }))
-  vi.stubGlobal('fetch', fetchHealth)
-  render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
-  expect(await screen.findByText('Connected')).toBeDefined()
+describe('Smart Charging — Optimal Window', () => {
+  it('loads the default 3-hour window, formats UK overnight times, and links to booking', async () => {
+    const user = userEvent.setup()
+    renderApp(['/smart-charging'])
+
+    expect(await screen.findByText('84.6%')).toBeInTheDocument()
+    expect(screen.getByText('Crosses midnight')).toBeInTheDocument()
+    expect(screen.getByText('23:30 GMT')).toBeInTheDocument()
+    expect(screen.getByText('02:30 GMT')).toBeInTheDocument()
+    expect(screen.getByText(/86 \/ 96 slots/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: /book this window/i }))
+    expect(await screen.findByText('Pre-selected from Smart Charging')).toBeInTheDocument()
+    expect(screen.getByText(/Duration: 3h/)).toBeInTheDocument()
+  })
+
+  it('fetches a new optimal window when the user changes charging hours', async () => {
+    server.use(
+      http.get(`${API_BASE_URL}/api/charging/optimal`, ({ request }) => {
+        const hours = Number(new URL(request.url).searchParams.get('hours'))
+        const response: OptimalChargingResponse =
+          hours === 5
+            ? {
+                status: 'found',
+                durationHours: 5,
+                startAt: '2026-11-27T01:00:00Z',
+                endAt: '2026-11-27T06:00:00Z',
+                cleanEnergyPercentage: 79.2,
+                availableSlots: 96,
+                expectedSlots: 96,
+                isStale: false,
+                fetchedAt: '2026-11-26T12:00:00Z',
+              }
+            : {
+                status: 'found',
+                durationHours: hours,
+                startAt: '2026-11-27T23:30:00Z',
+                endAt: '2026-11-28T02:30:00Z',
+                cleanEnergyPercentage: 84.6,
+                availableSlots: 86,
+                expectedSlots: 96,
+                isStale: false,
+                fetchedAt: '2026-11-26T12:00:00Z',
+              }
+        return HttpResponse.json(response)
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderApp(['/smart-charging'])
+
+    expect(await screen.findByText('84.6%')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: /5h/i }))
+    expect(await screen.findByText('79.2%')).toBeInTheDocument()
+    expect(screen.getByText('01:00 GMT')).toBeInTheDocument()
+    expect(screen.getByText('06:00 GMT')).toBeInTheDocument()
+    expect(screen.queryByText('Crosses midnight')).not.toBeInTheDocument()
+  })
+
+  it('handles insufficient continuous forecast data and lets the user try a shorter duration', async () => {
+    server.use(
+      http.get(`${API_BASE_URL}/api/charging/optimal`, ({ request }) => {
+        const hours = Number(new URL(request.url).searchParams.get('hours'))
+        if (hours === 3) {
+          return HttpResponse.json<OptimalChargingResponse>({
+            status: 'insufficientData',
+            durationHours: 3,
+            startAt: null,
+            endAt: null,
+            cleanEnergyPercentage: null,
+            availableSlots: 4,
+            expectedSlots: 96,
+            isStale: false,
+            fetchedAt: '2026-11-26T12:00:00Z',
+          })
+        }
+        return HttpResponse.json<OptimalChargingResponse>({
+          status: 'found',
+          durationHours: hours,
+          startAt: '2026-11-27T02:00:00Z',
+          endAt: '2026-11-27T04:00:00Z',
+          cleanEnergyPercentage: 74.5,
+          availableSlots: 4,
+          expectedSlots: 96,
+          isStale: false,
+          fetchedAt: '2026-11-26T12:00:00Z',
+        })
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderApp(['/smart-charging'])
+
+    expect(await screen.findByText('No continuous 3-hour window available')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /try 2 hours instead/i }))
+    expect(await screen.findByText('74.5%')).toBeInTheDocument()
+  })
+
+  it('shows a clear alert when the optimal charging request fails and allows retry', async () => {
+    let attempts = 0
+    server.use(
+      http.get(`${API_BASE_URL}/api/charging/optimal`, () => {
+        attempts += 1
+        if (attempts === 1) {
+          return HttpResponse.json(
+            { status: 503, detail: 'Generation data is unavailable.', code: 'forecast_unavailable' },
+            { status: 503, headers: { 'content-type': 'application/problem+json' } },
+          )
+        }
+        return HttpResponse.json<OptimalChargingResponse>({
+          status: 'found',
+          durationHours: 3,
+          startAt: '2026-11-27T23:30:00Z',
+          endAt: '2026-11-28T02:30:00Z',
+          cleanEnergyPercentage: 84.6,
+          availableSlots: 86,
+          expectedSlots: 96,
+          isStale: false,
+          fetchedAt: '2026-11-26T12:00:00Z',
+        })
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderApp(['/smart-charging'])
+
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText('Generation data is unavailable.')).toBeInTheDocument()
+
+    await user.click(within(alert).getByRole('button', { name: /try again/i }))
+    expect(await screen.findByText('84.6%')).toBeInTheDocument()
+  })
+})
+
+describe('UK time zone formatting', () => {
+  it('formats summer instants in BST and detects midnight crossing in Europe/London', () => {
+    // 22:30 UTC in July is 23:30 BST; 00:30 UTC next day is 01:30 BST -> crosses UK midnight.
+    expect(formatUkTimeWithZone('2026-07-10T22:30:00Z')).toBe('23:30 BST')
+    expect(formatUkTimeWithZone('2026-07-11T00:30:00Z')).toBe('01:30 BST')
+    expect(crossesUkMidnight('2026-07-10T22:30:00Z', '2026-07-11T00:30:00Z')).toBe(true)
+    // 23:30 UTC in July is already 00:30 BST the next UK day -> same UK day as 01:30 UTC (02:30 BST).
+    expect(crossesUkMidnight('2026-07-10T23:30:00Z', '2026-07-11T01:30:00Z')).toBe(false)
+  })
 })
