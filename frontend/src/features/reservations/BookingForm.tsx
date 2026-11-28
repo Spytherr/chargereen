@@ -15,7 +15,6 @@ import {
   Button,
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
   Skeleton,
@@ -191,18 +190,13 @@ export function BookingForm({
   return (
     <Card>
       <CardHeader className="border-b border-border/70">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <CardTitle>Book a Charger</CardTitle>
-            <CardDescription>
-              Pick any future start time in UK time (Europe/London) for 1–6 whole hours.
-            </CardDescription>
-          </div>
+        <div className="flex items-center justify-between gap-3">
+          <CardTitle>Book a Charger</CardTitle>
           <Badge variant="default">Demo UK chargers</Badge>
         </div>
       </CardHeader>
 
-      <CardContent className="pt-5">
+      <CardContent>
         {initial.isPreselected && (
           <div
             role="status"
@@ -210,16 +204,15 @@ export function BookingForm({
           >
             <Sparkles className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <p>
-              Pre-filled from your <strong>Smart Charging</strong> recommendation. Check the
-              charger&apos;s calendar before confirming — grid recommendations do not guarantee an
-              unbooked bay.
+              Pre-filled from your <strong>Smart Charging</strong> recommendation. Verify charger
+              availability on the calendar before confirming.
             </p>
           </div>
         )}
 
         <form onSubmit={(e) => void handleSubmit(e)} noValidate className="space-y-5">
           <fieldset className="space-y-2.5">
-            <legend className="text-sm font-semibold text-ink">1. Select charger</legend>
+            <legend className="text-sm font-semibold text-ink">1. Charger</legend>
             {isLoadingChargers ? (
               <div className="grid gap-2.5">
                 {[0, 1, 2].map((i) => (
@@ -237,7 +230,7 @@ export function BookingForm({
                 onRetry={onRetryChargers}
               />
             ) : (
-              <div role="radiogroup" aria-label="Select EV charger" className="grid gap-2.5">
+              <div role="radiogroup" aria-label="Select EV charger" className="grid gap-2">
                 {chargers.map((charger) => {
                   const selected = charger.id === selectedChargerId
                   return (
@@ -263,8 +256,6 @@ export function BookingForm({
                         <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-ink-muted">
                           <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-brand" aria-hidden="true" />
                           <span>{charger.location}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>Demo bay</span>
                         </p>
                       </div>
                       <Badge variant={selected ? 'emerald' : 'default'} className="tabular-nums">
@@ -278,8 +269,8 @@ export function BookingForm({
             )}
           </fieldset>
 
-          <div className="space-y-3">
-            <p className="text-sm font-semibold text-ink">2. Start date &amp; time (UK · Europe/London)</p>
+          <div className="space-y-2.5">
+            <p className="text-sm font-semibold text-ink">2. Start time (UK · Europe/London)</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <label htmlFor="booking-date" className="block text-xs font-medium text-ink-muted">
@@ -361,15 +352,15 @@ export function BookingForm({
           </div>
 
           <div className="space-y-2">
-            <p className="text-sm font-semibold text-ink">3. Charging duration (1–6 whole hours)</p>
-            <DurationSelector value={durationHours} onChange={handleDurationChange} />
+            <p className="text-sm font-semibold text-ink">3. Duration (1–6 hours)</p>
+            <DurationSelector value={durationHours} onChange={handleDurationChange} showSlots={false} />
           </div>
 
           {selectedStartUtc && endUtc && (
-            <div className="rounded-xl border border-border bg-surface-subtle/60 p-3.5">
+            <div className="rounded-xl border border-border bg-surface-subtle/60 px-3.5 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] font-semibold tracking-wider text-ink-subtle uppercase">
-                  Booking summary (UK time)
+                  Selected slot (UK time)
                 </p>
                 {isOvernight && (
                   <Badge variant="default">
@@ -378,15 +369,27 @@ export function BookingForm({
                   </Badge>
                 )}
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm font-bold text-ink tabular-nums">
-                <span>
-                  {formatUkDateFromInstant(selectedStartUtc)},{' '}
-                  {formatUkTimeWithZone(selectedStartUtc)}
-                </span>
-                <ArrowRight className="h-4 w-4 text-emerald-brand" aria-hidden="true" />
-                <span>
-                  {formatUkDateFromInstant(endUtc)}, {formatUkTimeWithZone(endUtc)}
-                </span>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold text-ink tabular-nums">
+                {isOvernight ? (
+                  <>
+                    <span>
+                      {formatUkDateFromInstant(selectedStartUtc)},{' '}
+                      {formatUkTimeWithZone(selectedStartUtc)}
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 text-emerald-brand" aria-hidden="true" />
+                    <span>
+                      {formatUkDateFromInstant(endUtc)}, {formatUkTimeWithZone(endUtc)}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span>{formatUkDateFromInstant(selectedStartUtc)}</span>
+                    <span className="text-ink-subtle" aria-hidden="true">·</span>
+                    <span>{formatUkTimeWithZone(selectedStartUtc)}</span>
+                    <ArrowRight className="h-3.5 w-3.5 text-emerald-brand" aria-hidden="true" />
+                    <span>{formatUkTimeWithZone(endUtc)}</span>
+                  </>
+                )}
               </div>
             </div>
           )}

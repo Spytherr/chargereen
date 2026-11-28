@@ -32,15 +32,10 @@ export function DayMixCard({ day, index, summary }: DayMixCardProps) {
       )}
     >
       <div>
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="text-xs font-semibold tracking-wide text-ink-subtle uppercase">
-              {getRelativeDayLabel(index)}
-            </p>
-            <h3 className="mt-0.5 text-lg font-bold tracking-tight text-ink">
-              {formatUkCalendarDate(day.date)}
-            </h3>
-          </div>
+        <div className="flex min-h-6 items-center justify-between gap-2">
+          <p className="truncate text-xs font-semibold tracking-wide text-ink-subtle uppercase">
+            {getRelativeDayLabel(index)}
+          </p>
 
           {isCleanestComplete ? (
             <Badge variant="emerald">
@@ -70,21 +65,20 @@ export function DayMixCard({ day, index, summary }: DayMixCardProps) {
           )}
         </div>
 
-        <div className="mt-5">
+        <h3 className="mt-1 text-lg font-bold tracking-tight text-ink">
+          {formatUkCalendarDate(day.date)}
+        </h3>
+
+        <div className="mt-4">
           <p className="text-xs font-medium text-ink-muted">Clean energy share</p>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span
-              className={cn(
-                'font-[var(--font-display)] text-4xl font-extrabold tracking-tight tabular-nums',
-                isUnavailable ? 'text-ink-subtle' : 'text-ink',
-              )}
-            >
-              {formatPercent(day.cleanEnergyPercentage)}
-            </span>
-            {!isUnavailable && (
-              <span className="text-xs font-medium text-ink-subtle">clean avg</span>
+          <p
+            className={cn(
+              'mt-1 font-[var(--font-display)] text-4xl font-extrabold tracking-tight tabular-nums',
+              isUnavailable ? 'text-ink-subtle' : 'text-ink',
             )}
-          </div>
+          >
+            {formatPercent(day.cleanEnergyPercentage)}
+          </p>
 
           <div
             className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-surface-subtle"

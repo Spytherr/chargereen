@@ -1,7 +1,5 @@
-import { CalendarClock } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Badge } from '../components/ui'
 import { BookingForm } from '../features/reservations/BookingForm'
 import { OccupancyCalendar } from '../features/reservations/OccupancyCalendar'
 import { ReservationsList } from '../features/reservations/ReservationsList'
@@ -42,22 +40,18 @@ export function ReservationsPage() {
     : undefined
 
   return (
-    <div className="space-y-6 sm:space-y-8">
-      <section className="space-y-2">
-        <Badge variant="emerald">
-          <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
-          EV Charger Booking · UK Time
-        </Badge>
+    <div className="space-y-6 sm:space-y-7">
+      <section className="space-y-1.5">
         <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
           Charger Reservations
         </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-ink-muted sm:text-base">
-          Choose a demo UK charger, reserve any future 1–6 hour slot, inspect live occupancy on
-          the calendar, and manage your bookings in this browser session.
+        <p className="max-w-2xl text-sm text-ink-muted sm:text-base">
+          Reserve a demo UK charger for 1–6 whole hours, inspect live availability, and manage your
+          bookings.
         </p>
       </section>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[410px_1fr]">
+      <div className="grid items-start gap-6 lg:grid-cols-[440px_1fr]">
         <BookingForm
           chargers={chargers}
           isLoadingChargers={isLoadingChargers}

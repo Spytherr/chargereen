@@ -113,21 +113,14 @@ export function DailyComparisonChart({ days, orderedFuelKeys }: DailyComparisonC
   return (
     <Card>
       <CardHeader className="border-b border-border/70">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <CardTitle>3-Day Generation Mix Breakdown</CardTitle>
-            <CardDescription>
-              Unnormalized average share per fuel source across available 30-minute intervals.
-              Clean sources sit at the bottom of each bar for quick visual comparison.
-            </CardDescription>
-          </div>
-          <p className="text-xs text-ink-subtle">
-            Totals may vary slightly around 100% due to NESO rounding.
-          </p>
-        </div>
+        <CardTitle>Generation Mix by Day</CardTitle>
+        <CardDescription>
+          Average share per fuel source across available 30-minute intervals, with clean sources
+          stacked at the base.
+        </CardDescription>
       </CardHeader>
 
-      <CardContent className="space-y-6 pt-6">
+      <CardContent className="space-y-6">
         <div
           className="h-80 w-full"
           role="img"
@@ -305,6 +298,11 @@ export function DailyComparisonChart({ days, orderedFuelKeys }: DailyComparisonC
             </tfoot>
           </table>
         </div>
+
+        <p className="text-xs text-ink-subtle">
+          Values reflect unnormalized provider averages; totals may vary slightly around 100% due
+          to NESO rounding.
+        </p>
       </CardContent>
     </Card>
   )

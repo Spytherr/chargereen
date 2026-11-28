@@ -8,7 +8,6 @@ import { DateTime } from 'luxon'
 import { useCallback, useMemo, useState } from 'react'
 import {
   AlertBanner,
-  Badge,
   Button,
   Card,
   CardContent,
@@ -48,8 +47,6 @@ export function OccupancyCalendar({
 }: OccupancyCalendarProps) {
   const [visibleRange, setVisibleRange] = useState<{ from: string; to: string } | null>(null)
   const [initialView] = useState(getInitialCalendarView)
-
-  const selectedCharger = chargers.find((c) => c.id === selectedChargerId) ?? null
 
   const { data: occupied = [], isFetching, isError, error, refetch } = useChargerOccupancy(
     selectedChargerId || null,
@@ -97,34 +94,26 @@ export function OccupancyCalendar({
   return (
     <Card>
       <CardHeader className="border-b border-border/70">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle>Charger Occupancy Calendar</CardTitle>
-            <CardDescription>
-              Booked intervals in UK time (Europe/London). Only your own bookings are highlighted;
-              other drivers&apos; details stay private.
-            </CardDescription>
+            <CardDescription>Booked intervals in UK time (Europe/London).</CardDescription>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {chargers.length > 0 && (
-              <div className="flex items-center gap-2">
-                <label htmlFor="calendar-charger-filter" className="text-xs font-medium text-ink-muted">
-                  Charger
-                </label>
-                <select
-                  id="calendar-charger-filter"
-                  value={selectedChargerId}
-                  onChange={(e) => onSelectCharger(e.target.value)}
-                  className="min-h-9 rounded-lg border border-border-strong bg-canvas px-2.5 py-1.5 text-xs font-semibold text-ink focus:border-emerald-brand"
-                >
-                  {chargers.map((charger) => (
-                    <option key={charger.id} value={charger.id}>
-                      {charger.name} ({charger.powerKw} kW)
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <select
+                aria-label="Filter calendar by charger"
+                value={selectedChargerId}
+                onChange={(e) => onSelectCharger(e.target.value)}
+                className="min-h-9 rounded-lg border border-border-strong bg-canvas px-3 py-1.5 text-xs font-semibold text-ink focus:border-emerald-brand"
+              >
+                {chargers.map((charger) => (
+                  <option key={charger.id} value={charger.id}>
+                    {charger.name} ({charger.powerKw} kW)
+                  </option>
+                ))}
+              </select>
             )}
 
             <Button
@@ -143,7 +132,7 @@ export function OccupancyCalendar({
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-4 pt-5">
+      <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
           <div className="flex flex-wrap items-center gap-4">
             <span className="inline-flex items-center gap-1.5 font-medium text-ink">
@@ -156,12 +145,9 @@ export function OccupancyCalendar({
             </span>
           </div>
 
-          {selectedCharger && (
-            <Badge variant="default" className="tabular-nums">
-              {selectedCharger.name} · {occupied.length} booked{' '}
-              {occupied.length === 1 ? 'slot' : 'slots'} in view
-            </Badge>
-          )}
+          <span className="text-ink-subtle tabular-nums">
+            {occupied.length} {occupied.length === 1 ? 'booking' : 'bookings'} in view
+          </span>
         </div>
 
         {isError && (
@@ -196,22 +182,21 @@ export function OccupancyCalendar({
             }}
             allDaySlot={false}
             slotDuration="00:30:00"
+            scrollTime="08:00:00"
+            dayHeaderFormat={{ weekday: 'short', day: 'numeric', month: 'numeric' }}
             slotLabelFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
             eventTimeFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
             nowIndicator
-            height={540}
+            height={575}
             events={events}
             datesSet={handleDatesSet}
             noEventsContent="No reservations in this period."
           />
         </div>
 
-        <p className="flex items-start gap-1.5 text-xs text-ink-subtle">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-brand" aria-hidden="true" />
-          <span>
-            Calendar availability is a snapshot — a slot is only guaranteed once your reservation
-            is confirmed by the server.
-          </span>
+        <p className="flex items-center gap-1.5 text-xs text-ink-subtle">
+          <Info className="h-3.5 w-3.5 shrink-0 text-emerald-brand" aria-hidden="true" />
+          <span>Availability is confirmed by the server when you submit a booking.</span>
         </p>
       </CardContent>
     </Card>

@@ -76,9 +76,7 @@ export function ReservationsList() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <CardTitle>Your Reservations</CardTitle>
-            <CardDescription>
-              Saved anonymously in this browser session. Cancel upcoming or active slots anytime.
-            </CardDescription>
+            <CardDescription>Bookings saved in this browser session.</CardDescription>
           </div>
           {token && !sessionRejected && (
             <Button
@@ -97,7 +95,7 @@ export function ReservationsList() {
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-4 pt-5">
+      <CardContent className="space-y-4">
         {sessionRejected && (
           <AlertBanner
             variant="amber"

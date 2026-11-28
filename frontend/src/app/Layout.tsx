@@ -148,7 +148,7 @@ export function Layout() {
       </a>
 
       <header className="sticky top-0 z-30 bg-canvas/75 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-[88rem] items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-10">
           <Link
             to="/"
             aria-label="Chargereen"
@@ -196,13 +196,13 @@ export function Layout() {
 
       <main
         id="main-content"
-        className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-9 lg:px-8"
+        className="mx-auto w-full max-w-[88rem] flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-10"
       >
         <Outlet />
       </main>
 
       <footer className="mt-10 bg-canvas">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-ink-subtle sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-[88rem] flex-col gap-2 px-4 py-6 text-xs text-ink-subtle sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-10">
           <p className="font-medium text-ink-muted">
             Chargereen · Charge smarter. Drive greener.
           </p>

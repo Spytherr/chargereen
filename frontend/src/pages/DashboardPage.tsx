@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRight, Clock, Info, Leaf, RefreshCw } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Clock, Info, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { AlertBanner, Badge, Button, Card, Skeleton } from '../components/ui'
 import { DailyComparisonChart } from '../features/energy-mix/DailyComparisonChart'
@@ -13,18 +13,15 @@ export function DashboardPage() {
   const summary = data ? summarizeDailyComparison(data.days) : null
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="space-y-6 sm:space-y-7">
       <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-2">
-          <Badge variant="emerald">
-            <Leaf className="h-3.5 w-3.5" aria-hidden="true" />
-            GB Grid · 3-Day Clean Energy Outlook
-          </Badge>
+        <div className="space-y-1.5">
           <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
             UK Energy Mix
           </h1>
-          <p className="max-w-2xl text-sm leading-relaxed text-ink-muted sm:text-base">
-            Daily average share of clean electricity (<strong className="font-semibold text-ink">wind, solar, nuclear, hydro, and biomass</strong>) across today, tomorrow, and the day after tomorrow in UK time.
+          <p className="max-w-2xl text-sm text-ink-muted sm:text-base">
+            3-day GB clean electricity outlook (wind, solar, nuclear, hydro, and biomass) in UK
+            time.
           </p>
         </div>
 
@@ -92,7 +89,7 @@ export function DashboardPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-subtle">
             <p className="inline-flex items-center gap-1.5 tabular-nums">
               <Clock className="h-3.5 w-3.5 text-emerald-brand" aria-hidden="true" />
-              Updated {formatUkUpdatedAt(data.fetchedAt)} · Time zone: {data.timeZone}
+              Updated {formatUkUpdatedAt(data.fetchedAt)}
             </p>
             {data.isStale && (
               <Badge variant="amber">
@@ -105,13 +102,12 @@ export function DashboardPage() {
           {summary.isPartialLeader && (
             <div
               role="status"
-              className="flex items-start gap-2.5 rounded-xl border border-amber-border bg-amber-soft/75 px-4 py-3 text-xs leading-relaxed text-amber-ink"
+              className="flex items-center gap-2 rounded-xl border border-amber-border bg-amber-soft/75 px-4 py-2.5 text-xs text-amber-ink"
             >
-              <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
               <p>
-                A day with partial forecast coverage currently has the highest clean share among
-                published slots, so it is marked as <strong>Highest so far (partial)</strong>{' '}
-                rather than an unconditional cleanest full day.
+                A partial-forecast day currently leads among published slots, so it is labeled{' '}
+                <strong>Highest so far (partial)</strong> rather than cleanest full day.
               </p>
             </div>
           )}

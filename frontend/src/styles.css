@@ -207,6 +207,7 @@
   color: var(--color-ink-muted);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .chargereen-calendar .fc .fc-scrollgrid,
