@@ -11,9 +11,10 @@ const navItems = [
 ] as const
 
 function getActiveNavIndex(pathname: string): number {
+  if (pathname === '/') return 0
   if (pathname.startsWith('/smart-charging')) return 1
   if (pathname.startsWith('/reservations')) return 2
-  return 0
+  return -1
 }
 
 function SlidingNavTabs({
@@ -36,8 +37,16 @@ function SlidingNavTabs({
 
   const positionIndicator = (index: number, animate: boolean) => {
     const indicator = indicatorRef.current
+    if (!indicator) return
+
+    if (index < 0) {
+      indicator.style.opacity = '0'
+      hasMeasuredRef.current = false
+      return
+    }
+
     const activeEl = itemRefs.current[index]
-    if (!indicator || !activeEl || activeEl.offsetWidth === 0) return
+    if (!activeEl || activeEl.offsetWidth === 0) return
 
     if (!animate) {
       indicator.style.transition = 'none'
@@ -70,7 +79,9 @@ function SlidingNavTabs({
       const nextWidth = container.clientWidth
       if (nextWidth === 0 || nextWidth === lastContainerWidthRef.current) return
       lastContainerWidthRef.current = nextWidth
-      positionIndicator(activeIndexRef.current, false)
+      if (activeIndexRef.current >= 0) {
+        positionIndicator(activeIndexRef.current, false)
+      }
     })
     observer.observe(container)
     return () => observer.disconnect()
@@ -150,7 +161,7 @@ export function Layout() {
       <header className="sticky top-0 z-30 bg-canvas/75 backdrop-blur-md">
         <div className="mx-auto flex max-w-[88rem] items-center justify-between gap-4 px-4 py-3.5 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr] lg:px-10">
           <Link
-            to="/"
+            to="/home"
             aria-label="Chargereen"
             className="group justify-self-start rounded-lg font-[var(--font-display)] text-xl font-extrabold tracking-tight sm:text-2xl"
           >
@@ -191,7 +202,7 @@ export function Layout() {
 
       <main
         id="main-content"
-        className="mx-auto w-full max-w-[88rem] flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-10"
+        className="mx-auto flex w-full max-w-[88rem] flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8 lg:px-10"
       >
         <Outlet />
       </main>

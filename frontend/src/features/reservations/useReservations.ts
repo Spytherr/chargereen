@@ -139,3 +139,36 @@ export function useCancelReservation() {
     },
   })
 }
+
+export function useDeleteReservation() {
+  const queryClient = useQueryClient()
+  const { token, sessionRejected, markSessionRejected } = useBookingSession()
+
+  return useMutation({
+    retry: false,
+    mutationFn: async ({ id }: { id: string; chargerId: string }) => {
+      if (!token || sessionRejected) {
+        markSessionRejected()
+        throw new ApiError({
+          status: 401,
+          code: 'session_rejected',
+          message: 'Your booking session is no longer active.',
+        })
+      }
+      try {
+        await apiDelete(`/api/reservations/${id}?permanent=true`, { token })
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          markSessionRejected()
+        }
+        throw error
+      }
+    },
+    onSuccess: (_data, variables) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.reservations })
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.chargerOccupancyRoot(variables.chargerId),
+      })
+    },
+  })
+}

@@ -5,7 +5,7 @@ import FullCalendar from '@fullcalendar/react'
 import timeGridPlugin from '@fullcalendar/timegrid'
 import { Info, RefreshCw } from 'lucide-react'
 import { DateTime } from 'luxon'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertBanner,
   Button,
@@ -25,11 +25,13 @@ import { useChargerOccupancy } from './useReservations'
 
 interface OccupancyCalendarProps {
   chargers: ChargerResponse[]
+  isLoadingChargers?: boolean
   selectedChargerId: string
   onSelectCharger: (id: string) => void
   ownReservations: ReservationResponse[]
   initialDate?: string
   initialScrollTime?: string
+  focusTarget?: { date: string; key: number } | null
 }
 
 function getInitialCalendarView(): 'timeGridWeek' | 'listWeek' {
@@ -41,20 +43,35 @@ function getInitialCalendarView(): 'timeGridWeek' | 'listWeek' {
 
 export function OccupancyCalendar({
   chargers,
+  isLoadingChargers = false,
   selectedChargerId,
   onSelectCharger,
   ownReservations,
   initialDate,
   initialScrollTime = '08:00:00',
+  focusTarget = null,
 }: OccupancyCalendarProps) {
+  const calendarRef = useRef<FullCalendar | null>(null)
   const [visibleRange, setVisibleRange] = useState<{ from: string; to: string } | null>(null)
   const [initialView] = useState(getInitialCalendarView)
 
-  const { data: occupied = [], isFetching, isError, error, refetch } = useChargerOccupancy(
+  const {
+    data: occupied = [],
+    isPending,
+    isFetching,
+    isError,
+    error,
+    refetch,
+  } = useChargerOccupancy(
     selectedChargerId || null,
     visibleRange?.from ?? null,
     visibleRange?.to ?? null,
   )
+
+  useEffect(() => {
+    if (!focusTarget) return
+    calendarRef.current?.getApi().gotoDate(focusTarget.date)
+  }, [focusTarget])
 
   const handleDatesSet = useCallback((arg: DatesSetArg) => {
     const startUtc = DateTime.fromISO(arg.startStr).toUTC().toISO({ suppressMilliseconds: true })
@@ -92,6 +109,9 @@ export function OccupancyCalendar({
       }),
     [occupied, ownActiveSlotKeys],
   )
+
+  const isInitialLoading =
+    isLoadingChargers || (Boolean(selectedChargerId && visibleRange) && isPending)
 
   return (
     <Card>
@@ -147,8 +167,10 @@ export function OccupancyCalendar({
             </span>
           </div>
 
-          <span className="text-ink-subtle tabular-nums">
-            {occupied.length} {occupied.length === 1 ? 'booking' : 'bookings'} in view
+          <span className="text-ink-subtle tabular-nums" aria-live="polite">
+            {isInitialLoading
+              ? 'Loading availability…'
+              : `${occupied.length} ${occupied.length === 1 ? 'booking' : 'bookings'} in view`}
           </span>
         </div>
 
@@ -166,6 +188,7 @@ export function OccupancyCalendar({
 
         <div className="chargereen-calendar">
           <FullCalendar
+            ref={calendarRef}
             plugins={[timeGridPlugin, listPlugin, luxonPlugin]}
             timeZone={UK_TIME_ZONE}
             locale="en-gb"

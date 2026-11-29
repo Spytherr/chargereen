@@ -9,7 +9,11 @@ using Microsoft.Extensions.Caching.Hybrid;
 namespace Chargereen.Api.Clients;
 
 internal sealed class CarbonIntensityClient(
-    HttpClient httpClient, HybridCache cache, TimeProvider clock, ILogger<CarbonIntensityClient> logger)
+    HttpClient httpClient,
+    HybridCache cache,
+    StaleForecastStore staleStore,
+    TimeProvider clock,
+    ILogger<CarbonIntensityClient> logger)
     : ICarbonIntensityClient
 {
     private static readonly HybridCacheEntryOptions CacheOptions = new()
@@ -32,6 +36,14 @@ internal sealed class CarbonIntensityClient(
         catch (Exception exception) when (exception is HttpRequestException or JsonException ||
             (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
+            if (staleStore.TryGet(path, out var stale))
+            {
+                logger.LogWarning(exception,
+                    "Could not refresh generation data for {From} to {To}; serving stale forecast from {FetchedAt}",
+                    period.FromUtc, period.ToUtc, stale.FetchedAt);
+                return ServiceResult<GenerationForecast>.Success(stale);
+            }
+
             logger.LogWarning(exception, "Could not read generation data for {From} to {To}", period.FromUtc, period.ToUtc);
             return ServiceResult<GenerationForecast>.ServiceUnavailable(
                 "forecast_unavailable", "Generation data is unavailable.");
@@ -47,7 +59,9 @@ internal sealed class CarbonIntensityClient(
             throw new JsonException("Expected a generation data array.");
 
         var slots = GenerationNormalizer.Normalize(payload.Data, period, logger);
-        return new GenerationForecast(slots, period.ExpectedSlots, clock.GetUtcNow());
+        var forecast = new GenerationForecast(slots, period.ExpectedSlots, clock.GetUtcNow());
+        staleStore.Save(path, forecast);
+        return forecast;
     }
 
     private async Task<HttpResponseMessage> GetWithRetryAsync(string path, CancellationToken ct)

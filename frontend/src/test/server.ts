@@ -142,10 +142,13 @@ export const defaultHandlers = [
     const hours = Number(url.searchParams.get('hours') ?? '3')
     const chargerId = url.searchParams.get('chargerId')
     const availableOnly = url.searchParams.get('availableOnly') === 'true'
+    const fastestCharger = [...sampleChargers].sort(
+      (a, b) => b.powerKw - a.powerKw || a.name.localeCompare(b.name),
+    )[0]
     const resolvedCharger = chargerId
       ? sampleChargers.find((c) => c.id === chargerId) ?? null
       : availableOnly
-        ? sampleChargers[0]
+        ? fastestCharger
         : null
     return HttpResponse.json({
       ...sampleOptimal3h,

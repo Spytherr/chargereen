@@ -61,13 +61,11 @@ export function Badge({
   )
 }
 
-export type ButtonVariant = 'primary' | 'secondary' | 'emerald' | 'ghost'
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost'
 export type ButtonSize = 'sm' | 'md' | 'lg'
 
 const buttonVariants: Record<ButtonVariant, string> = {
   primary:
-    'bg-emerald-brand text-white hover:bg-emerald-brand-hover active:bg-emerald-brand-active shadow-xs',
-  emerald:
     'bg-emerald-brand text-white hover:bg-emerald-brand-hover active:bg-emerald-brand-active shadow-xs',
   secondary:
     'border border-border-strong bg-surface text-ink hover:bg-surface-subtle active:bg-border/40',

@@ -152,10 +152,10 @@ public class ChargingWindowServiceTests
     }
 
     [Fact]
-    public async Task Available_only_picks_another_free_charger_or_advances_when_all_bays_are_booked()
+    public async Task Available_only_prefers_fastest_free_charger_and_advances_when_all_bays_are_booked()
     {
-        var first = new ChargerResponse(Guid.NewGuid(), "Birmingham Station", "Birmingham", 22);
-        var second = new ChargerResponse(Guid.NewGuid(), "London Central", "London", 150);
+        var slower = new ChargerResponse(Guid.NewGuid(), "Birmingham Station", "Birmingham", 22);
+        var faster = new ChargerResponse(Guid.NewGuid(), "London Central", "London", 150);
         var clock = new ForecastClock(Tomorrow.AddHours(-12));
         var slots = new[]
         {
@@ -163,40 +163,52 @@ public class ChargingWindowServiceTests
             Slot(Tomorrow.AddHours(1), 80), Slot(Tomorrow.AddMinutes(90), 80)
         };
 
-        // Only first charger booked at 00:00-01:00 -> recommends second charger for the cleanest 00:00-01:00 window.
-        var oneBooked = new StubChargerService(
-            [first, second],
-            new OccupiedInterval(first.Id, Tomorrow.UtcDateTime, Tomorrow.UtcDateTime.AddHours(1)));
-        var bestWithSecondFree = (await new ChargingWindowService(
-            new SampleForecastClient(clock.UtcNow, slots), clock, oneBooked)
+        // Both free at 00:00-01:00 -> recommends the fastest charger (London Central, 150 kW).
+        var bothFree = new StubChargerService([slower, faster]);
+        var fastestFree = (await new ChargingWindowService(
+            new SampleForecastClient(clock.UtcNow, slots), clock, bothFree)
             .GetOptimalAsync(1, null, true, default)).Data!;
 
-        Assert.Equal("found", bestWithSecondFree.Status);
-        Assert.Equal(second.Id, bestWithSecondFree.ChargerId);
-        Assert.Equal(second.Name, bestWithSecondFree.ChargerName);
-        Assert.Equal(Tomorrow.UtcDateTime, bestWithSecondFree.StartAt);
-        Assert.Equal(95m, bestWithSecondFree.CleanEnergyPercentage);
+        Assert.Equal("found", fastestFree.Status);
+        Assert.Equal(faster.Id, fastestFree.ChargerId);
+        Assert.Equal(faster.Name, fastestFree.ChargerName);
+        Assert.Equal(Tomorrow.UtcDateTime, fastestFree.StartAt);
+        Assert.Equal(95m, fastestFree.CleanEnergyPercentage);
 
-        // Both chargers booked at 00:00-01:00 -> advances to 01:00-02:00 on the first free charger.
+        // Fastest charger booked at 00:00-01:00 -> switches to slower free charger for the cleanest 00:00-01:00 window.
+        var fasterBooked = new StubChargerService(
+            [slower, faster],
+            new OccupiedInterval(faster.Id, Tomorrow.UtcDateTime, Tomorrow.UtcDateTime.AddHours(1)));
+        var bestWithSlowerFree = (await new ChargingWindowService(
+            new SampleForecastClient(clock.UtcNow, slots), clock, fasterBooked)
+            .GetOptimalAsync(1, null, true, default)).Data!;
+
+        Assert.Equal("found", bestWithSlowerFree.Status);
+        Assert.Equal(slower.Id, bestWithSlowerFree.ChargerId);
+        Assert.Equal(slower.Name, bestWithSlowerFree.ChargerName);
+        Assert.Equal(Tomorrow.UtcDateTime, bestWithSlowerFree.StartAt);
+        Assert.Equal(95m, bestWithSlowerFree.CleanEnergyPercentage);
+
+        // Both chargers booked at 00:00-01:00 -> advances to 01:00-02:00 on the fastest free charger.
         var bothBookedFirstHour = new StubChargerService(
-            [first, second],
-            new OccupiedInterval(first.Id, Tomorrow.UtcDateTime, Tomorrow.UtcDateTime.AddHours(1)),
-            new OccupiedInterval(second.Id, Tomorrow.UtcDateTime, Tomorrow.UtcDateTime.AddHours(1)));
+            [slower, faster],
+            new OccupiedInterval(slower.Id, Tomorrow.UtcDateTime, Tomorrow.UtcDateTime.AddHours(1)),
+            new OccupiedInterval(faster.Id, Tomorrow.UtcDateTime, Tomorrow.UtcDateTime.AddHours(1)));
         var bestNextHour = (await new ChargingWindowService(
             new SampleForecastClient(clock.UtcNow, slots), clock, bothBookedFirstHour)
             .GetOptimalAsync(1, null, true, default)).Data!;
 
         Assert.Equal("found", bestNextHour.Status);
-        Assert.Equal(first.Id, bestNextHour.ChargerId);
-        Assert.Equal(first.Name, bestNextHour.ChargerName);
+        Assert.Equal(faster.Id, bestNextHour.ChargerId);
+        Assert.Equal(faster.Name, bestNextHour.ChargerName);
         Assert.Equal(Tomorrow.UtcDateTime.AddHours(1), bestNextHour.StartAt);
         Assert.Equal(80m, bestNextHour.CleanEnergyPercentage);
 
         // Both chargers booked across the entire forecast -> noAvailableWindow.
         var allBooked = new StubChargerService(
-            [first, second],
-            new OccupiedInterval(first.Id, Tomorrow.UtcDateTime, Tomorrow.UtcDateTime.AddHours(2)),
-            new OccupiedInterval(second.Id, Tomorrow.UtcDateTime, Tomorrow.UtcDateTime.AddHours(2)));
+            [slower, faster],
+            new OccupiedInterval(slower.Id, Tomorrow.UtcDateTime, Tomorrow.UtcDateTime.AddHours(2)),
+            new OccupiedInterval(faster.Id, Tomorrow.UtcDateTime, Tomorrow.UtcDateTime.AddHours(2)));
         var noneFree = (await new ChargingWindowService(
             new SampleForecastClient(clock.UtcNow, slots), clock, allBooked)
             .GetOptimalAsync(1, null, true, default)).Data!;

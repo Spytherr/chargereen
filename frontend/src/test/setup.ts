@@ -14,6 +14,17 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = ResizeObserverStub
 }
 
+const originalConsoleWarn = console.warn
+console.warn = (...args: unknown[]) => {
+  if (
+    typeof args[0] === 'string' &&
+    args[0].includes('The width(0) and height(0) of chart should be greater than 0')
+  ) {
+    return
+  }
+  originalConsoleWarn(...args)
+}
+
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' })
 })

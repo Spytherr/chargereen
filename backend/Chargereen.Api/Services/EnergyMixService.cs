@@ -16,7 +16,7 @@ internal sealed class EnergyMixService(ICarbonIntensityClient client, TimeProvid
             var days = Enumerable.Range(0, 3)
                 .Select(offset => Summarize(forecast, period.FirstDay.AddDays(offset)))
                 .ToArray();
-            return new DailyEnergyResponse("Europe/London", forecast.FetchedAt.UtcDateTime, false, days);
+            return new DailyEnergyResponse("Europe/London", forecast.FetchedAt.UtcDateTime, forecast.IsStale, days);
         });
     }
 
@@ -38,7 +38,7 @@ internal sealed class EnergyMixService(ICarbonIntensityClient client, TimeProvid
                 period.FromUtc.UtcDateTime,
                 period.ToUtc.UtcDateTime,
                 forecast.FetchedAt.UtcDateTime,
-                false,
+                forecast.IsStale,
                 forecast.AvailableSlots,
                 period.ExpectedSlots,
                 slots);

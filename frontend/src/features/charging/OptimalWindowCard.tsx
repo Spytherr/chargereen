@@ -169,9 +169,15 @@ export function OptimalWindowCard({
   const isOvernight = crossesUkMidnight(data.startAt, data.endAt)
   const isPartialForecast = data.availableSlots < data.expectedSlots
   const resolvedChargerId = data.chargerId ?? null
-  const resolvedChargerName =
-    data.chargerName ??
-    (resolvedChargerId ? chargers.find((c) => c.id === resolvedChargerId)?.name ?? null : null)
+  const resolvedCharger = resolvedChargerId
+    ? chargers.find((c) => c.id === resolvedChargerId) ?? null
+    : null
+  const resolvedChargerName = data.chargerName ?? resolvedCharger?.name ?? null
+  const resolvedChargerLabel = resolvedChargerName
+    ? resolvedCharger
+      ? `${resolvedChargerName} (${resolvedCharger.powerKw} kW)`
+      : resolvedChargerName
+    : 'Available bay'
   const isAvailabilityChecked =
     availabilityMode !== SMART_AVAILABILITY_GRID_ONLY && Boolean(resolvedChargerId)
 
@@ -199,7 +205,7 @@ export function OptimalWindowCard({
         <Badge variant="emerald">
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
           {isAvailabilityChecked
-            ? `Cleanest free ${data.durationHours}h window · ${resolvedChargerName ?? 'Available bay'}`
+            ? `Cleanest free ${data.durationHours}h window · ${resolvedChargerLabel}`
             : `Cleanest ${data.durationHours}-hour window`}
         </Badge>
         {isOvernight && (

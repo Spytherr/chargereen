@@ -25,6 +25,7 @@
   --color-danger-soft: #fdf0ec;
   --color-danger-border: #e9b9aa;
   --color-danger-ink: #9c3d20;
+  --color-danger-solid: #b91c1c;
 
   --color-ink: #0f172a;
   --color-ink-muted: #475569;
@@ -62,6 +63,7 @@
     --color-danger-soft: #291310;
     --color-danger-border: #693126;
     --color-danger-ink: #fca5a5;
+    --color-danger-solid: #dc2626;
 
     --color-ink: #f8fafc;
     --color-ink-muted: #a6b4c2;

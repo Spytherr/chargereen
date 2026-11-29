@@ -7,6 +7,23 @@ import { crossesUkMidnight, formatUkTimeWithZone } from './lib/ukTime'
 import { renderApp } from './test/renderApp'
 import { sampleChargers, sampleDailyEnergy, server } from './test/server'
 
+describe('Home — Landing Page', () => {
+  it('renders the centered Chargereen hero at /home and navigates to Dashboard via the navbar', async () => {
+    const user = userEvent.setup()
+    renderApp(['/home'])
+
+    const hero = screen.getByRole('region', { name: /chargereen overview/i })
+    expect(within(hero).getByRole('heading', { level: 1, name: 'Chargereen' })).toBeInTheDocument()
+    expect(within(hero).getByText(/Charge smarter\. Drive greener\./i)).toBeInTheDocument()
+
+    const primaryNav = screen.getByRole('navigation', { name: /primary navigation/i })
+    await user.click(within(primaryNav).getByRole('link', { name: /dashboard/i }))
+
+    const summary = await screen.findByRole('region', { name: /three-day clean energy summary/i })
+    expect(within(summary).getByText('78.4%')).toBeInTheDocument()
+  })
+})
+
 describe('Dashboard — UK Energy Mix', () => {
   it('displays three days, highlights the cleanest full day, and works without creating a session', async () => {
     renderApp(['/'])
@@ -156,7 +173,7 @@ describe('Smart Charging — Optimal Window', () => {
     await user.click(screen.getByRole('link', { name: /book this window/i }))
     expect(await screen.findByText(/this slot was available when checked/i)).toBeInTheDocument()
     expect(screen.queryByText(/Verify charger availability/i)).not.toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: /birmingham station/i })).toHaveAttribute(
+    expect(screen.getByRole('radio', { name: /london central/i })).toHaveAttribute(
       'aria-checked',
       'true',
     )

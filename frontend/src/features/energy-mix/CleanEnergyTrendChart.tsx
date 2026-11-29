@@ -1,3 +1,6 @@
+import type { UseQueryResult } from '@tanstack/react-query'
+import { DateTime } from 'luxon'
+import { useMemo } from 'react'
 import {
   CartesianGrid,
   Line,
@@ -17,7 +20,11 @@ import {
   CardTitle,
   Skeleton,
 } from '../../components/ui'
-import { type EnergyForecastSlot, getErrorMessage } from '../../lib/api'
+import {
+  type EnergyForecastResponse,
+  type EnergyForecastSlot,
+  getErrorMessage,
+} from '../../lib/api'
 import { getTopCleanSources } from '../../lib/fuels'
 import {
   formatPercent,
@@ -25,6 +32,7 @@ import {
   formatUkShortCalendarDate,
   formatUkTimeWithZone,
   getUkIsoDateFromInstant,
+  UK_TIME_ZONE,
 } from '../../lib/ukTime'
 import { useEnergyForecast } from './useEnergyForecast'
 
@@ -66,7 +74,7 @@ function buildTimeline(
     }
     previousDayKey = dayKey
 
-    const timePart = formatUkTimeWithZone(isoFrom).slice(0, 5)
+    const timePart = DateTime.fromISO(isoFrom, { zone: UK_TIME_ZONE }).toFormat('HH:mm')
     points.push({
       from: isoFrom,
       to: isoTo,
@@ -133,8 +141,27 @@ function TrendTooltip({
   )
 }
 
-export function CleanEnergyTrendChart() {
-  const { data, isPending, isError, error, refetch } = useEnergyForecast()
+export function CleanEnergyTrendChart({
+  query,
+}: {
+  query?: UseQueryResult<EnergyForecastResponse>
+} = {}) {
+  const internalQuery = useEnergyForecast({ enabled: !query })
+  const { data, isPending, isError, error, refetch } = query ?? internalQuery
+
+  const timeline = useMemo(
+    () => (data ? buildTimeline(data.from, data.to, data.slots) : null),
+    [data],
+  )
+  const tickLabelsByFrom = useMemo(() => {
+    const map = new Map<string, string>()
+    if (timeline) {
+      for (const point of timeline.points) {
+        map.set(point.from, point.tickLabel)
+      }
+    }
+    return map
+  }, [timeline])
 
   if (isPending) {
     return (
@@ -159,9 +186,9 @@ export function CleanEnergyTrendChart() {
     )
   }
 
-  if (!data) return null
+  if (!data || !timeline) return null
 
-  const { points, midnightMarks } = buildTimeline(data.from, data.to, data.slots)
+  const { points, midnightMarks } = timeline
   const peakSlot = data.slots.reduce<EnergyForecastSlot | null>(
     (best, slot) => (!best || slot.cleanEnergyPercentage > best.cleanEnergyPercentage ? slot : best),
     null,
@@ -208,10 +235,7 @@ export function CleanEnergyTrendChart() {
                   <XAxis
                     dataKey="from"
                     interval={11}
-                    tickFormatter={(iso: string) => {
-                      const pt = points.find((p) => p.from === iso)
-                      return pt?.tickLabel ?? ''
-                    }}
+                    tickFormatter={(iso: string) => tickLabelsByFrom.get(iso) ?? ''}
                     tick={{ fill: 'var(--color-ink-subtle)', fontSize: 11 }}
                     axisLine={{ stroke: 'var(--color-border-strong)' }}
                     tickLine={false}

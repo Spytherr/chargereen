@@ -153,6 +153,32 @@ public class CarbonIntensityClientTests(WebApplicationFactory<Program> factory) 
     }
 
     [Fact]
+    public async Task Serves_stale_non_empty_forecast_when_refresh_fails_until_stale_window_expires()
+    {
+        var sample = await ReadSample();
+        var available = true;
+        var handler = new StubHandler((_, _) => Task.FromResult(available
+            ? Json(sample) : new HttpResponseMessage(HttpStatusCode.BadRequest)));
+        using var app = WithProvider(handler);
+
+        var initial = await Fetch(app);
+        Assert.True(initial.IsSuccess);
+        Assert.False(initial.Data!.IsStale);
+        Assert.Single(initial.Data.Slots);
+
+        clock.Advance(TimeSpan.FromMinutes(11));
+        available = false;
+        var stale = await Fetch(app);
+        Assert.True(stale.IsSuccess);
+        Assert.True(stale.Data!.IsStale);
+        Assert.Equal(initial.Data.FetchedAt, stale.Data.FetchedAt);
+        Assert.Single(stale.Data.Slots);
+
+        clock.Advance(StaleForecastStore.MaxStaleAge);
+        AssertUnavailable(await Fetch(app));
+    }
+
+    [Fact]
     public async Task Concurrent_callers_share_one_fetch_and_one_caller_can_leave()
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

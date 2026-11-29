@@ -556,28 +556,90 @@ public class ReservationsEndpointsTests(PostgresApiFixture fixture)
         var token = (await sessionRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString()!;
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-        // Book Birmingham Station (first alphabetically) at 12:00-13:00 -> availableOnly=true recommends London Central.
-        using var bookBirmingham = await PostReservationAsync(client, BirminghamId, tomorrowNoon, 1);
-        Assert.Equal(HttpStatusCode.Created, bookBirmingham.StatusCode);
-
-        var anyAfterBirmingham = await client.GetFromJsonAsync<JsonElement>("/api/charging/optimal?hours=1&availableOnly=true");
-        Assert.Equal("found", anyAfterBirmingham.GetProperty("status").GetString());
-        Assert.Equal("2026-11-27T12:00:00Z", anyAfterBirmingham.GetProperty("startAt").GetString());
-        Assert.Equal(LondonId, anyAfterBirmingham.GetProperty("chargerId").GetGuid());
-        Assert.Equal("London Central", anyAfterBirmingham.GetProperty("chargerName").GetString());
-
-        // Book London Central and Manchester Hub at 12:00-13:00 too -> all bays occupied at 12:00, so advances to 13:00.
+        // Book London Central (fastest, 150 kW) at 12:00-13:00 -> availableOnly=true recommends Manchester Hub (50 kW).
         using var bookLondon = await PostReservationAsync(client, LondonId, tomorrowNoon, 1);
-        using var bookManchester = await PostReservationAsync(client, ManchesterId, tomorrowNoon, 1);
         Assert.Equal(HttpStatusCode.Created, bookLondon.StatusCode);
+
+        var anyAfterLondon = await client.GetFromJsonAsync<JsonElement>("/api/charging/optimal?hours=1&availableOnly=true");
+        Assert.Equal("found", anyAfterLondon.GetProperty("status").GetString());
+        Assert.Equal("2026-11-27T12:00:00Z", anyAfterLondon.GetProperty("startAt").GetString());
+        Assert.Equal(ManchesterId, anyAfterLondon.GetProperty("chargerId").GetGuid());
+        Assert.Equal("Manchester Hub", anyAfterLondon.GetProperty("chargerName").GetString());
+
+        // Book Manchester Hub and Birmingham Station at 12:00-13:00 too -> all bays occupied at 12:00, so advances to 13:00 (London Central).
+        using var bookManchester = await PostReservationAsync(client, ManchesterId, tomorrowNoon, 1);
+        using var bookBirmingham = await PostReservationAsync(client, BirminghamId, tomorrowNoon, 1);
         Assert.Equal(HttpStatusCode.Created, bookManchester.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, bookBirmingham.StatusCode);
 
         var anyAfterAllThree = await client.GetFromJsonAsync<JsonElement>("/api/charging/optimal?hours=1&availableOnly=true");
         Assert.Equal("found", anyAfterAllThree.GetProperty("status").GetString());
         Assert.Equal("2026-11-27T13:00:00Z", anyAfterAllThree.GetProperty("startAt").GetString());
-        Assert.Equal(BirminghamId, anyAfterAllThree.GetProperty("chargerId").GetGuid());
-        Assert.Equal("Birmingham Station", anyAfterAllThree.GetProperty("chargerName").GetString());
+        Assert.Equal(LondonId, anyAfterAllThree.GetProperty("chargerId").GetGuid());
+        Assert.Equal("London Central", anyAfterAllThree.GetProperty("chargerName").GetString());
         Assert.Equal(80m, anyAfterAllThree.GetProperty("cleanEnergyPercentage").GetDecimal());
+    }
+
+    [Fact]
+    public async Task Permanent_delete_removes_cancelled_and_completed_reservations_and_rejects_active_or_foreign()
+    {
+        using var owner = await CreateAuthenticatedClientAsync();
+        using var stranger = await CreateAuthenticatedClientAsync();
+        using var anonymous = fixture.CreateClient();
+
+        using var firstRes = await PostReservationAsync(owner, LondonId, BaseStart, 2);
+        Assert.Equal(HttpStatusCode.Created, firstRes.StatusCode);
+        var firstId = (await firstRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        // Invalid permanent query value returns 400.
+        using var invalidMode = await owner.DeleteAsync($"/api/reservations/{firstId}?permanent=maybe");
+        Assert.Equal(HttpStatusCode.BadRequest, invalidMode.StatusCode);
+        var invalidProblem = await invalidMode.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("invalid_delete_mode", invalidProblem.GetProperty("code").GetString());
+
+        // Active (upcoming) reservation cannot be permanently deleted.
+        using var deleteUpcoming = await owner.DeleteAsync($"/api/reservations/{firstId}?permanent=true");
+        Assert.Equal(HttpStatusCode.Conflict, deleteUpcoming.StatusCode);
+        Assert.Equal("reservation_active",
+            (await deleteUpcoming.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+
+        // Active (inProgress) reservation cannot be permanently deleted either.
+        fixture.Clock.Set(BaseStart.AddMinutes(30));
+        using var deleteInProgress = await owner.DeleteAsync($"/api/reservations/{firstId}?permanent=true");
+        Assert.Equal(HttpStatusCode.Conflict, deleteInProgress.StatusCode);
+        Assert.Equal("reservation_active",
+            (await deleteInProgress.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+
+        // Cancel first reservation, verify foreign session cannot permanently delete it, then owner deletes it.
+        using var cancelFirst = await owner.DeleteAsync($"/api/reservations/{firstId}");
+        Assert.Equal(HttpStatusCode.NoContent, cancelFirst.StatusCode);
+
+        using var foreignDelete = await stranger.DeleteAsync($"/api/reservations/{firstId}?permanent=true");
+        Assert.Equal(HttpStatusCode.NotFound, foreignDelete.StatusCode);
+
+        using var deleteCancelled = await owner.DeleteAsync($"/api/reservations/{firstId}?permanent=true");
+        Assert.Equal(HttpStatusCode.NoContent, deleteCancelled.StatusCode);
+
+        using var fetchDeleted = await owner.GetAsync($"/api/reservations/{firstId}");
+        Assert.Equal(HttpStatusCode.NotFound, fetchDeleted.StatusCode);
+
+        // Create a second reservation, advance clock past completion, verify permanent delete removes it from list and calendar occupancy.
+        using var secondRes = await PostReservationAsync(owner, ManchesterId, BaseStart.AddHours(1), 1);
+        Assert.Equal(HttpStatusCode.Created, secondRes.StatusCode);
+        var secondId = (await secondRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        fixture.Clock.Set(BaseStart.AddHours(3));
+        using var deleteCompleted = await owner.DeleteAsync($"/api/reservations/{secondId}?permanent=true");
+        Assert.Equal(HttpStatusCode.NoContent, deleteCompleted.StatusCode);
+
+        var remaining = await owner.GetFromJsonAsync<JsonElement[]>("/api/reservations");
+        Assert.NotNull(remaining);
+        Assert.Empty(remaining);
+
+        var occupancyUrl = $"/api/chargers/{ManchesterId}/reservations?from={Uri.EscapeDataString(FormatIso(BaseStart))}&to={Uri.EscapeDataString(FormatIso(BaseStart.AddHours(4)))}";
+        var occupancy = await anonymous.GetFromJsonAsync<JsonElement[]>(occupancyUrl);
+        Assert.NotNull(occupancy);
+        Assert.Empty(occupancy);
     }
 
     private async Task<HttpClient> CreateAuthenticatedClientAsync()

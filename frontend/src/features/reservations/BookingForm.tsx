@@ -455,6 +455,9 @@ export function BookingForm({
                 <p className="font-semibold">Reservation confirmed</p>
                 <p className="mt-0.5 text-xs tabular-nums">
                   {lastCreated.chargerName} · {formatUkDateTime(lastCreated.startAt)} →{' '}
+                  {crossesUkMidnight(lastCreated.startAt, lastCreated.endAt)
+                    ? `${formatUkDateFromInstant(lastCreated.endAt)}, `
+                    : ''}
                   {formatUkTimeWithZone(lastCreated.endAt)} ({lastCreated.durationHours}h)
                 </p>
               </div>

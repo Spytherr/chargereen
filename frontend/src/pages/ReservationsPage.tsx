@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { AlertBanner, Button } from '../components/ui'
 import { BookingForm } from '../features/reservations/BookingForm'
 import { OccupancyCalendar } from '../features/reservations/OccupancyCalendar'
 import { ReservationsList } from '../features/reservations/ReservationsList'
 import { useChargers, useOwnReservations } from '../features/reservations/useReservations'
+import { getErrorMessage } from '../lib/api'
 import { useBookingSession } from '../lib/bookingSession'
 import { getUkIsoDateFromInstant, utcInstantToUkFormFields } from '../lib/ukTime'
 
@@ -27,11 +29,17 @@ export function ReservationsPage() {
     rawStartAt && !Number.isNaN(Date.parse(rawStartAt)) ? rawStartAt : null
   const parsedDuration = rawDuration ? Number(rawDuration) : null
   const preselectedDurationHours =
-    parsedDuration !== null && Number.isInteger(parsedDuration) && parsedDuration >= 1 && parsedDuration <= 6
+    parsedDuration !== null &&
+    Number.isInteger(parsedDuration) &&
+    parsedDuration >= 1 &&
+    parsedDuration <= 6
       ? parsedDuration
       : null
 
-  const { sessionRejected } = useBookingSession()
+  const { sessionRejected, isCreatingSession, startFreshSession } = useBookingSession()
+  const [freshSessionError, setFreshSessionError] = useState<string | null>(null)
+  const [calendarFocus, setCalendarFocus] = useState<{ date: string; key: number } | null>(null)
+
   const {
     data: chargers = [],
     isPending: isLoadingChargers,
@@ -51,6 +59,17 @@ export function ReservationsPage() {
     : undefined
   const initialCalendarScrollTime = getInitialCalendarScrollTime(preselectedStartAt)
 
+  async function handleStartFreshSession() {
+    setFreshSessionError(null)
+    try {
+      await startFreshSession()
+    } catch (err) {
+      setFreshSessionError(
+        getErrorMessage(err, 'Could not start a new booking session. Please try again.'),
+      )
+    }
+  }
+
   return (
     <div className="space-y-6 sm:space-y-7">
       <section className="space-y-1.5 pt-1 text-center">
@@ -62,6 +81,28 @@ export function ReservationsPage() {
           bookings.
         </p>
       </section>
+
+      {sessionRejected && (
+        <AlertBanner
+          variant="amber"
+          title="Your saved booking session is no longer valid"
+          message="Chargereen uses an anonymous session token stored in this browser without user accounts. Previously saved bookings cannot be recovered if the token was cleared or invalidated on the server."
+        >
+          <div className="pt-2">
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => void handleStartFreshSession()}
+              disabled={isCreatingSession}
+            >
+              {isCreatingSession ? 'Starting session…' : 'Start new booking session'}
+            </Button>
+          </div>
+          {freshSessionError && (
+            <p className="pt-1 text-xs font-medium text-danger-ink">{freshSessionError}</p>
+          )}
+        </AlertBanner>
+      )}
 
       <div className="grid items-start gap-6 lg:grid-cols-[440px_1fr]">
         <BookingForm
@@ -75,15 +116,23 @@ export function ReservationsPage() {
           preselectedDurationHours={preselectedDurationHours}
           preselectedChargerId={rawChargerId}
           sessionRejected={sessionRejected}
+          onBookingCreated={(created) =>
+            setCalendarFocus({
+              date: getUkIsoDateFromInstant(created.startAt),
+              key: Date.now(),
+            })
+          }
         />
 
         <OccupancyCalendar
           chargers={chargers}
+          isLoadingChargers={isLoadingChargers}
           selectedChargerId={selectedChargerId}
           onSelectCharger={setManualChargerId}
           ownReservations={ownReservations}
           initialDate={initialCalendarDate}
           initialScrollTime={initialCalendarScrollTime}
+          focusTarget={calendarFocus}
         />
       </div>
 

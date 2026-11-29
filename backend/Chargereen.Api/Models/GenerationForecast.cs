@@ -5,7 +5,7 @@ namespace Chargereen.Api.Models;
 
 [ImmutableObject(true)]
 internal sealed record GenerationForecast(
-    ImmutableArray<GenerationSlot> Slots, int ExpectedSlots, DateTimeOffset FetchedAt)
+    ImmutableArray<GenerationSlot> Slots, int ExpectedSlots, DateTimeOffset FetchedAt, bool IsStale = false)
 {
     public int AvailableSlots => Slots.Length;
     public string Coverage => AvailableSlots == 0 ? "unavailable" :

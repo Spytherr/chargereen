@@ -6,12 +6,14 @@ import { CleanEnergyTrendChart } from '../features/energy-mix/CleanEnergyTrendCh
 import { DailyComparisonChart } from '../features/energy-mix/DailyComparisonChart'
 import { DayMixCard } from '../features/energy-mix/DayMixCard'
 import { useDailyEnergy } from '../features/energy-mix/useDailyEnergy'
+import { useEnergyForecast } from '../features/energy-mix/useEnergyForecast'
 import { getErrorMessage } from '../lib/api'
 import { summarizeDailyComparison } from '../lib/fuels'
 import { formatUkUpdatedAt } from '../lib/ukTime'
 
 export function DashboardPage() {
   const { data, isPending, isError, error, refetch } = useDailyEnergy()
+  const forecastQuery = useEnergyForecast()
   const [activeFuel, setActiveFuel] = useState<string | null>(null)
   const summary = useMemo(() => (data ? summarizeDailyComparison(data.days) : null), [data])
 
@@ -122,7 +124,7 @@ export function DashboardPage() {
             activeFuel={activeFuel}
             onHoverFuel={setActiveFuel}
           />
-          <CleanEnergyTrendChart />
+          <CleanEnergyTrendChart query={forecastQuery} />
         </div>
       )}
     </div>

@@ -44,7 +44,11 @@ internal sealed class ChargingWindowService(
             var allChargers = await chargers.GetAllAsync(ct);
             var allOccupied = await chargers.GetAllOccupancyAsync(
                 chargingPeriod.FromUtc, chargingPeriod.ToUtc, ct);
-            candidateChargers = allChargers.Select(c => (c.Id, (string?)c.Name)).ToArray();
+            candidateChargers = allChargers
+                .OrderByDescending(c => c.PowerKw)
+                .ThenBy(c => c.Name, StringComparer.Ordinal)
+                .Select(c => (c.Id, (string?)c.Name))
+                .ToArray();
             occupiedByCharger = allOccupied
                 .GroupBy(o => o.ChargerId)
                 .ToDictionary(g => g.Key, g => g.ToArray());
@@ -125,7 +129,7 @@ internal sealed class ChargingWindowService(
         return new OptimalChargingResponse(
             status, hours,
             bestStart, bestStart?.AddHours(hours), bestSum / requiredSlots,
-            slots.Length, period.ExpectedSlots, false, forecast.FetchedAt.UtcDateTime,
+            slots.Length, period.ExpectedSlots, forecast.IsStale, forecast.FetchedAt.UtcDateTime,
             bestStart.HasValue ? bestChargerId : requestedChargerId,
             bestStart.HasValue ? bestChargerName : requestedChargerName);
     }

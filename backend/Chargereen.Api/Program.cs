@@ -62,6 +62,7 @@ builder.Services.AddScoped<IChargerService, ChargerService>();
 builder.Services.AddScoped<IEnergyMixService, EnergyMixService>();
 builder.Services.AddScoped<IChargingWindowService, ChargingWindowService>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<StaleForecastStore>();
 builder.Services.AddHybridCache();
 builder.Services.AddHttpClient<ICarbonIntensityClient, CarbonIntensityClient>(client =>
 {

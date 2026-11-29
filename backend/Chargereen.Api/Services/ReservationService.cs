@@ -101,6 +101,20 @@ internal sealed class ReservationService(ChargereenContext context, TimeProvider
             : ServiceResult.Conflict("reservation_completed", "A completed reservation cannot be cancelled.");
     }
 
+    public async Task<ServiceResult> DeleteFinishedAsync(Guid sessionId, Guid id, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var own = context.Reservations.Where(r => r.SessionId == sessionId && r.Id == id);
+        var deleted = await own.Where(r => r.CancelledAt != null || r.EndAt <= now)
+            .ExecuteDeleteAsync(ct);
+        if (deleted != 0) return ServiceResult.Success();
+
+        var exists = await own.AnyAsync(ct);
+        return exists
+            ? ServiceResult.Conflict("reservation_active", "Only cancelled or completed reservations can be deleted.")
+            : ServiceResult.NotFound("reservation_not_found", "Reservation not found.");
+    }
+
     private static DateTimeOffset TruncateToMicroseconds(DateTimeOffset value) =>
         value.AddTicks(-(value.Ticks % TimeSpan.TicksPerMicrosecond));
 }

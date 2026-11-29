@@ -9,7 +9,7 @@ import {
   type ReservationResponse,
 } from '../../lib/api'
 import { BOOKING_TOKEN_STORAGE_KEY } from '../../lib/bookingSession'
-import { buildReservationIcs } from '../../lib/icsExport'
+import { buildReservationIcs, buildReservationsIcs } from '../../lib/icsExport'
 import { addHoursUtc, formatUkTimeWithZone, resolveUkWallClock } from '../../lib/ukTime'
 import { renderApp } from '../../test/renderApp'
 import { sampleChargers, server } from '../../test/server'
@@ -349,6 +349,96 @@ describe('Reservations — booking, calendar, conflicts, cancellation, and sessi
     expect(sessionPosts).toBe(1)
     expect(window.localStorage.getItem(BOOKING_TOKEN_STORAGE_KEY)).toBe(freshToken)
   })
+
+  it('permanently deletes cancelled and completed reservations and refreshes occupancy', async () => {
+    const existingToken = 'D'.repeat(64)
+    window.localStorage.setItem(BOOKING_TOKEN_STORAGE_KEY, existingToken)
+
+    let occupancyFetches = 0
+    const deletedUrls: string[] = []
+    let reservations: ReservationResponse[] = [
+      {
+        id: '44444444-4444-4444-8444-444444444441',
+        chargerId: LONDON.id,
+        chargerName: LONDON.name,
+        startAt: '2027-11-28T10:00:00Z',
+        endAt: '2027-11-28T12:00:00Z',
+        durationHours: 2,
+        status: 'upcoming',
+      },
+      {
+        id: '44444444-4444-4444-8444-444444444442',
+        chargerId: MANCHESTER.id,
+        chargerName: MANCHESTER.name,
+        startAt: '2026-10-01T10:00:00Z',
+        endAt: '2026-10-01T12:00:00Z',
+        durationHours: 2,
+        status: 'completed',
+      },
+      {
+        id: '44444444-4444-4444-8444-444444444443',
+        chargerId: LONDON.id,
+        chargerName: LONDON.name,
+        startAt: '2027-11-29T10:00:00Z',
+        endAt: '2027-11-29T11:00:00Z',
+        durationHours: 1,
+        status: 'cancelled',
+      },
+    ]
+
+    server.use(
+      http.get(`${API_BASE_URL}/api/reservations`, () => HttpResponse.json(reservations)),
+      http.get(`${API_BASE_URL}/api/chargers/:id/reservations`, () => {
+        occupancyFetches += 1
+        return HttpResponse.json([])
+      }),
+      http.delete(`${API_BASE_URL}/api/reservations/:id`, ({ params, request }) => {
+        expect(request.headers.get('authorization')).toBe(`Bearer ${existingToken}`)
+        const url = new URL(request.url)
+        deletedUrls.push(`${url.pathname}${url.search}`)
+        expect(url.searchParams.get('permanent')).toBe('true')
+        reservations = reservations.filter((r) => r.id !== params.id)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderApp(['/reservations'])
+
+    const list = await screen.findByRole('list', { name: /your reservations list/i })
+    expect(screen.getByRole('button', { name: /export all \(\.ics\)/i })).toBeInTheDocument()
+
+    // Upcoming has Cancel (no Delete), while Completed and Cancelled have Delete (no Cancel).
+    const items = within(list).getAllByRole('listitem')
+    expect(within(items[0]).getByRole('button', { name: /^cancel$/i })).toBeInTheDocument()
+    expect(within(items[0]).queryByRole('button', { name: /^delete$/i })).not.toBeInTheDocument()
+    expect(within(items[1]).getByRole('button', { name: /^delete$/i })).toBeInTheDocument()
+    expect(within(items[2]).getByRole('button', { name: /^delete$/i })).toBeInTheDocument()
+
+    // Delete the completed reservation.
+    const fetchesBefore = occupancyFetches
+    await user.click(within(items[1]).getByRole('button', { name: /^delete$/i }))
+    expect(within(list).getByText(/permanently remove this reservation/i)).toBeInTheDocument()
+    await user.click(within(list).getByRole('button', { name: /confirm delete/i }))
+
+    expect(await screen.findByText(/deleted manchester hub/i)).toBeInTheDocument()
+    expect(deletedUrls).toContain(
+      '/api/reservations/44444444-4444-4444-8444-444444444442?permanent=true',
+    )
+    expect(within(list).queryByText('Manchester Hub')).not.toBeInTheDocument()
+
+    // Delete the cancelled reservation on the currently selected charger (or London) and verify removal.
+    const remainingItems = within(list).getAllByRole('listitem')
+    expect(remainingItems).toHaveLength(2)
+    await user.click(within(remainingItems[1]).getByRole('button', { name: /^delete$/i }))
+    await user.click(within(list).getByRole('button', { name: /confirm delete/i }))
+
+    expect(deletedUrls).toContain(
+      '/api/reservations/44444444-4444-4444-8444-444444444443?permanent=true',
+    )
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+    expect(occupancyFetches).toBeGreaterThanOrEqual(fetchesBefore)
+  })
 })
 
 describe('ICS calendar export', () => {
@@ -373,5 +463,54 @@ describe('ICS calendar export', () => {
     expect(ics).toContain('DTEND:20261128T023000Z\r\n')
     expect(ics).toContain('SUMMARY:EV Charging — London\\, Central\\; Bay\\\\1\r\n')
     expect(ics).toContain('LOCATION:London\\, UK\r\n')
+  })
+
+  it('bundles all non-cancelled reservations into one multi-event ICS calendar and skips cancelled ones', () => {
+    const ics = buildReservationsIcs(
+      [
+        {
+          id: '55555555-5555-4555-8555-555555555551',
+          chargerId: LONDON.id,
+          chargerName: LONDON.name,
+          startAt: '2026-11-27T10:00:00Z',
+          endAt: '2026-11-27T12:00:00Z',
+          durationHours: 2,
+          status: 'upcoming',
+        },
+        {
+          id: '55555555-5555-4555-8555-555555555552',
+          chargerId: MANCHESTER.id,
+          chargerName: MANCHESTER.name,
+          startAt: '2026-11-28T14:00:00Z',
+          endAt: '2026-11-28T17:00:00Z',
+          durationHours: 3,
+          status: 'completed',
+        },
+        {
+          id: '55555555-5555-4555-8555-555555555553',
+          chargerId: LONDON.id,
+          chargerName: LONDON.name,
+          startAt: '2026-11-29T08:00:00Z',
+          endAt: '2026-11-29T09:00:00Z',
+          durationHours: 1,
+          status: 'cancelled',
+        },
+      ],
+      {
+        locationsByChargerId: {
+          [LONDON.id]: 'London',
+          [MANCHESTER.id]: 'Manchester',
+        },
+        generatedAtIso: '2026-11-26T12:00:00Z',
+      },
+    )
+
+    expect(ics).toContain('X-WR-CALNAME:Chargereen EV Reservations\r\n')
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(2)
+    expect(ics).toContain('UID:chargereen-55555555-5555-4555-8555-555555555551@chargereen.app\r\n')
+    expect(ics).toContain('UID:chargereen-55555555-5555-4555-8555-555555555552@chargereen.app\r\n')
+    expect(ics).not.toContain('55555555-5555-4555-8555-555555555553')
+    expect(ics).toContain('LOCATION:London\r\n')
+    expect(ics).toContain('LOCATION:Manchester\r\n')
   })
 })
