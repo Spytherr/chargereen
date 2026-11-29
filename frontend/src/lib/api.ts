@@ -197,7 +197,7 @@ async function apiRequest<T>(path: string, options: RequestOptions = {}): Promis
   const { method = 'GET', body, token, signal } = options
   const timeoutSignal =
     typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-      ? AbortSignal.timeout(15000)
+      ? AbortSignal.timeout(30000)
       : undefined
   const combinedSignal =
     signal && timeoutSignal && typeof AbortSignal.any === 'function'

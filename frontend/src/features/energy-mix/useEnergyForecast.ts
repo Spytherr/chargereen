@@ -5,5 +5,6 @@ export function useEnergyForecast() {
   return useQuery({
     queryKey: queryKeys.energyForecast,
     queryFn: ({ signal }) => apiGet<EnergyForecastResponse>('/api/energy/forecast', signal),
+    refetchInterval: 5 * 60_000,
   })
 }

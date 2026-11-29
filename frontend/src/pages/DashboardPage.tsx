@@ -1,7 +1,7 @@
-import { AlertTriangle, ArrowRight, Clock, Info, RefreshCw } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Clock, Info } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertBanner, Badge, Button, Card, Skeleton } from '../components/ui'
+import { AlertBanner, Badge, Card, Skeleton } from '../components/ui'
 import { CleanEnergyTrendChart } from '../features/energy-mix/CleanEnergyTrendChart'
 import { DailyComparisonChart } from '../features/energy-mix/DailyComparisonChart'
 import { DayMixCard } from '../features/energy-mix/DayMixCard'
@@ -11,7 +11,7 @@ import { summarizeDailyComparison } from '../lib/fuels'
 import { formatUkUpdatedAt } from '../lib/ukTime'
 
 export function DashboardPage() {
-  const { data, isPending, isFetching, isError, error, refetch } = useDailyEnergy()
+  const { data, isPending, isError, error, refetch } = useDailyEnergy()
   const [activeFuel, setActiveFuel] = useState<string | null>(null)
   const summary = useMemo(() => (data ? summarizeDailyComparison(data.days) : null), [data])
 
@@ -29,20 +29,6 @@ export function DashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-2.5">
-          {data && (
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => void refetch()}
-              disabled={isFetching}
-            >
-              <RefreshCw
-                className={isFetching ? 'h-4 w-4 animate-spin' : 'h-4 w-4'}
-                aria-hidden="true"
-              />
-              Refresh
-            </Button>
-          )}
           <Link
             to="/smart-charging"
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-brand px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-emerald-brand-hover"

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Chargereen">
+  <rect width="64" height="64" rx="6" fill="#0d1216" />
+  <path
+    d="M 29.32 23.51 A 11.2 11.2 0 1 0 29.32 38.49"
+    fill="none"
+    stroke="#f4f7f5"
+    stroke-width="7.4"
+    stroke-linecap="butt"
+  />
+  <circle
+    cx="45.2"
+    cy="34.5"
+    r="8.2"
+    fill="none"
+    stroke="#22a878"
+    stroke-width="6.8"
+  />
+  <path
+    d="M 53.4 22.9 V 43.2 A 8.2 8.2 0 0 1 39.93 49.48"
+    fill="none"
+    stroke="#22a878"
+    stroke-width="6.8"
+    stroke-linecap="butt"
+  />
+</svg>

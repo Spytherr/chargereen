@@ -166,6 +166,7 @@ const StackedMixBarChart = memo(function StackedMixBarChart({
           tickLine={false}
         />
         <Tooltip
+          offset={84}
           cursor={{ fill: 'var(--color-chart-hover)' }}
           content={<MixTooltip orderedFuelKeys={orderedFuelKeys} />}
         />
@@ -231,15 +232,6 @@ export function DailyComparisonChart({
     return Math.max(100, Math.ceil(maxStackTotal / 5) * 5)
   }, [days])
 
-  const cleanFuels = useMemo(
-    () => orderedFuelKeys.filter((k) => getFuelMeta(k).isClean),
-    [orderedFuelKeys],
-  )
-  const otherFuels = useMemo(
-    () => orderedFuelKeys.filter((k) => !getFuelMeta(k).isClean),
-    [orderedFuelKeys],
-  )
-
   // Apply CSS highlight/dim classes directly to Recharts SVG bar layers so
   // transitions animate smoothly without re-rendering the chart or breaking tooltips.
   useEffect(() => {
@@ -293,92 +285,6 @@ export function DailyComparisonChart({
               yAxisMax={yAxisMax}
             />
           </ActiveFuelContext.Provider>
-        </div>
-
-        <div className="grid gap-3 rounded-xl border border-border/80 bg-canvas/60 p-3.5 text-xs sm:grid-cols-2">
-          <div>
-            <p className="mb-2 font-semibold tracking-wide text-emerald-ink uppercase">
-              Clean energy sources
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {cleanFuels.map((key) => {
-                const meta = getFuelMeta(key)
-                const isHighlighted = activeFuel === key
-                const isDimmed = activeFuel !== null && !isHighlighted
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onMouseEnter={() => onHoverFuel?.(key)}
-                    onMouseLeave={() => onHoverFuel?.(null)}
-                    onFocus={() => onHoverFuel?.(key)}
-                    onBlur={() => onHoverFuel?.(null)}
-                    className={cn(
-                      'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-ink transition-all duration-200',
-                      isHighlighted
-                        ? 'bg-surface-subtle font-semibold'
-                        : 'border-transparent hover:bg-surface-subtle/60',
-                      isDimmed && 'opacity-35',
-                    )}
-                    style={
-                      isHighlighted
-                        ? { borderColor: meta.color, boxShadow: `0 0 0 1px ${meta.color}44` }
-                        : undefined
-                    }
-                  >
-                    <span
-                      className="h-2.5 w-2.5 rounded-xs"
-                      style={{ backgroundColor: meta.color }}
-                      aria-hidden="true"
-                    />
-                    {meta.label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          <div>
-            <p className="mb-2 font-semibold tracking-wide text-ink-subtle uppercase">
-              Other generation
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {otherFuels.map((key) => {
-                const meta = getFuelMeta(key)
-                const isHighlighted = activeFuel === key
-                const isDimmed = activeFuel !== null && !isHighlighted
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onMouseEnter={() => onHoverFuel?.(key)}
-                    onMouseLeave={() => onHoverFuel?.(null)}
-                    onFocus={() => onHoverFuel?.(key)}
-                    onBlur={() => onHoverFuel?.(null)}
-                    className={cn(
-                      'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 transition-all duration-200',
-                      isHighlighted
-                        ? 'bg-surface-subtle font-semibold text-ink'
-                        : 'border-transparent text-ink-muted hover:bg-surface-subtle/60 hover:text-ink',
-                      isDimmed && 'opacity-35',
-                    )}
-                    style={
-                      isHighlighted
-                        ? { borderColor: meta.color, boxShadow: `0 0 0 1px ${meta.color}44` }
-                        : undefined
-                    }
-                  >
-                    <span
-                      className="h-2.5 w-2.5 rounded-xs"
-                      style={{ backgroundColor: meta.color }}
-                      aria-hidden="true"
-                    />
-                    {meta.label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
         </div>
 
         <div className="overflow-x-auto rounded-xl border border-border/80">

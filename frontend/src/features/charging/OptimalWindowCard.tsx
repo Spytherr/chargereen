@@ -31,7 +31,6 @@ interface OptimalWindowCardProps {
   selectedChargerName?: string | null
   data?: OptimalChargingResponse
   isPending: boolean
-  isFetching: boolean
   isError: boolean
   error: unknown
   onRetry: () => void
@@ -46,7 +45,6 @@ export function OptimalWindowCard({
   selectedChargerName,
   data,
   isPending,
-  isFetching,
   isError,
   error,
   onRetry,
@@ -197,35 +195,25 @@ export function OptimalWindowCard({
       aria-label="Recommended charging window"
       className="rounded-2xl border border-emerald-brand/65 bg-surface p-6 shadow-[0_1px_3px_rgba(15,23,42,0.05)] ring-1 ring-emerald-brand/25 sm:p-8 dark:shadow-[0_1px_0_rgba(255,255,255,0.03),0_10px_28px_rgba(0,0,0,0.45)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="emerald">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            {isAvailabilityChecked
-              ? `Cleanest free ${data.durationHours}h window · ${resolvedChargerName ?? 'Available bay'}`
-              : `Cleanest ${data.durationHours}-hour window`}
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="emerald">
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+          {isAvailabilityChecked
+            ? `Cleanest free ${data.durationHours}h window · ${resolvedChargerName ?? 'Available bay'}`
+            : `Cleanest ${data.durationHours}-hour window`}
+        </Badge>
+        {isOvernight && (
+          <Badge variant="default">
+            <Moon className="h-3.5 w-3.5 text-emerald-brand" aria-hidden="true" />
+            Crosses midnight
           </Badge>
-          {isOvernight && (
-            <Badge variant="default">
-              <Moon className="h-3.5 w-3.5 text-emerald-brand" aria-hidden="true" />
-              Crosses midnight
-            </Badge>
-          )}
-          {data.isStale && (
-            <Badge variant="amber">
-              <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-              Stale cache
-            </Badge>
-          )}
-        </div>
-
-        <Button variant="secondary" size="sm" onClick={onRetry} disabled={isFetching}>
-          <RefreshCw
-            className={isFetching ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'}
-            aria-hidden="true"
-          />
-          Refresh
-        </Button>
+        )}
+        {data.isStale && (
+          <Badge variant="amber">
+            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+            Stale cache
+          </Badge>
+        )}
       </div>
 
       <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">

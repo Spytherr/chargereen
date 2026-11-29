@@ -9,6 +9,7 @@ using Chargereen.Api.Services;
 using Chargereen.Api.Validators;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Scalar.AspNetCore;
 
@@ -21,6 +22,12 @@ if (!Uri.TryCreate(carbonIntensityBaseUrl, UriKind.Absolute, out var carbonInten
     throw new InvalidOperationException("CarbonIntensity:BaseUrl must be an absolute HTTP or HTTPS URL.");
 }
 
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
     policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddOpenApi();
@@ -63,6 +70,7 @@ builder.Services.AddHttpClient<ICarbonIntensityClient, CarbonIntensityClient>(cl
 });
 
 var app = builder.Build();
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseCors();
@@ -76,7 +84,7 @@ app.MapReservationsEndpoints();
 app.MapEnergyEndpoints();
 app.MapChargingEndpoints();
 
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("OpenApi:Enabled"))
 {
     app.MapOpenApi();
     app.MapScalarApiReference();

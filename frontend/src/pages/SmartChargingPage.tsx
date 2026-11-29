@@ -17,7 +17,7 @@ export function SmartChargingPage() {
       ? SMART_AVAILABILITY_GRID_ONLY
       : availabilityMode
 
-  const { data, isPending, isFetching, isError, error, refetch } = useOptimalCharging(
+  const { data, isPending, isError, error, refetch } = useOptimalCharging(
     hours,
     effectiveMode,
   )
@@ -117,7 +117,6 @@ export function SmartChargingPage() {
           selectedChargerName={selectedCharger?.name ?? null}
           data={data}
           isPending={isPending}
-          isFetching={isFetching}
           isError={isError}
           error={error}
           onRetry={() => void refetch()}

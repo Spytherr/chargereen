@@ -125,9 +125,10 @@ describe('Dashboard — UK Energy Mix', () => {
     expect(windSegments[0].style.left).toBe('0%')
     expect(windSegments[0].style.width).toBe('38.5%')
 
-    // Hover a non-clean source in the legend ("Gas") -> highlights Gas segment on the right side of all 3 cards.
-    const gasButton = screen.getByRole('button', { name: /^gas$/i })
-    await user.hover(gasButton)
+    // Hover a non-clean source row in the table ("Gas") -> highlights Gas segment on the right side of all 3 cards.
+    const table = screen.getByRole('table')
+    const gasRow = within(table).getByText('Gas').closest('tr')!
+    await user.hover(gasRow)
 
     const gasSegments = summary.querySelectorAll<HTMLElement>('[data-highlighted-fuel="gas"]')
     expect(gasSegments).toHaveLength(3)
@@ -136,7 +137,7 @@ describe('Dashboard — UK Energy Mix', () => {
     expect(gasSegments[0].style.width).toBe('30%')
 
     // Unhover restores default unhighlighted progress bars.
-    await user.unhover(gasButton)
+    await user.unhover(gasRow)
     expect(summary.querySelectorAll('[data-highlighted-fuel]')).toHaveLength(0)
   })
 })

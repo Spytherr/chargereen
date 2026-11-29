@@ -1,4 +1,4 @@
-import { BarChart3, CalendarClock, Clock, Moon, Sun, Zap } from 'lucide-react'
+import { BarChart3, CalendarClock, Moon, Sun, Zap } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { cn } from '../lib/cn'
@@ -148,11 +148,11 @@ export function Layout() {
       </a>
 
       <header className="sticky top-0 z-30 bg-canvas/75 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[88rem] items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-10">
+        <div className="mx-auto flex max-w-[88rem] items-center justify-between gap-4 px-4 py-3.5 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr] lg:px-10">
           <Link
             to="/"
             aria-label="Chargereen"
-            className="group rounded-lg font-[var(--font-display)] text-xl font-extrabold tracking-tight sm:text-2xl"
+            className="group justify-self-start rounded-lg font-[var(--font-display)] text-xl font-extrabold tracking-tight sm:text-2xl"
           >
             <span aria-hidden="true">
               <span className="text-ink transition-[color,text-shadow] duration-200 group-hover:[text-shadow:0_0_12px_rgba(27,125,90,0.28)] dark:group-hover:text-white dark:group-hover:[text-shadow:0_0_14px_rgba(248,250,252,0.45)]">
@@ -170,17 +170,12 @@ export function Layout() {
             </span>
           </Link>
 
-          <SlidingNavTabs ariaLabel="Primary navigation" className="hidden md:flex" />
+          <SlidingNavTabs
+            ariaLabel="Primary navigation"
+            className="hidden justify-self-center md:flex"
+          />
 
-          <div className="flex items-center gap-2">
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-2.5 py-1 text-xs font-medium text-ink-muted"
-              title="All forecast dates and charging windows are displayed in UK time (Europe/London)"
-            >
-              <Clock className="h-3.5 w-3.5 text-emerald-brand" aria-hidden="true" />
-              <span className="hidden sm:inline">UK Time (Europe/London)</span>
-              <span className="sm:hidden">UK Time</span>
-            </span>
+          <div className="flex items-center justify-self-end">
             <ThemeToggle />
           </div>
         </div>

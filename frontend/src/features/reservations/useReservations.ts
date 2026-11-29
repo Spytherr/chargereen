@@ -39,6 +39,7 @@ export function useChargerOccupancy(
       )
     },
     staleTime: 15_000,
+    refetchInterval: 60_000,
   })
 }
 
