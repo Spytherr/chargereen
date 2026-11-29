@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, CloudOff, Sparkles } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, CloudOff, Leaf } from 'lucide-react'
 import { useMemo } from 'react'
 import { Badge, Card } from '../../components/ui'
 import type { DailyEnergyMix } from '../../lib/api'
@@ -65,7 +65,7 @@ export function DayMixCard({
 
           {isCleanestComplete ? (
             <Badge variant="emerald">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <Leaf className="h-3.5 w-3.5" aria-hidden="true" />
               Cleanest full day
             </Badge>
           ) : isPartialLeader ? (

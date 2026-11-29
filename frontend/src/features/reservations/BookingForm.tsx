@@ -3,9 +3,9 @@ import {
   ArrowRight,
   CalendarPlus,
   CheckCircle2,
+  Leaf,
   MapPin,
   Moon,
-  Sparkles,
   Zap,
 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
@@ -212,7 +212,7 @@ export function BookingForm({
             role="status"
             className="mb-5 flex items-start gap-2.5 rounded-xl border border-emerald-border bg-emerald-soft/70 px-3.5 py-2.5 text-xs leading-relaxed text-emerald-ink"
           >
-            <Sparkles className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <Leaf className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             {isVerifiedChargerPrefill ? (
               <p>
                 Pre-filled from <strong>Smart Charging</strong>

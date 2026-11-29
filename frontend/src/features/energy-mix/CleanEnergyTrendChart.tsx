@@ -242,7 +242,8 @@ export function CleanEnergyTrendChart({
                   />
                   <YAxis
                     domain={[0, 100]}
-                    tickFormatter={(v: number) => `${v}%`}
+                    ticks={[0, 25, 50, 75, 100]}
+                    tickFormatter={(v: number) => `${Math.round(v)}%`}
                     tick={{ fill: 'var(--color-ink-subtle)', fontSize: 12 }}
                     axisLine={false}
                     tickLine={false}

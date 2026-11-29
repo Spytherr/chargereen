@@ -4,9 +4,9 @@ import {
   CalendarPlus,
   Clock,
   Info,
+  Leaf,
   Moon,
   RefreshCw,
-  Sparkles,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { AlertBanner, Badge, Button, Card, Skeleton } from '../../components/ui'
@@ -203,7 +203,7 @@ export function OptimalWindowCard({
     >
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="emerald">
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+          <Leaf className="h-3.5 w-3.5" aria-hidden="true" />
           {isAvailabilityChecked
             ? `Cleanest free ${data.durationHours}h window · ${resolvedChargerLabel}`
             : `Cleanest ${data.durationHours}-hour window`}

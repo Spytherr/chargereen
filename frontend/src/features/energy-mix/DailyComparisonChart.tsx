@@ -160,7 +160,8 @@ const StackedMixBarChart = memo(function StackedMixBarChart({
         />
         <YAxis
           domain={[0, yAxisMax]}
-          tickFormatter={(value: number) => `${value}%`}
+          ticks={[0, 25, 50, 75, 100]}
+          tickFormatter={(value: number) => `${Math.round(value)}%`}
           tick={{ fill: 'var(--color-ink-subtle)', fontSize: 12 }}
           axisLine={false}
           tickLine={false}

@@ -1,5 +1,5 @@
 import { BarChart3, CalendarClock, Moon, Sun, Zap } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { cn } from '../lib/cn'
 import { useTheme } from '../lib/theme'
@@ -17,6 +17,13 @@ function getActiveNavIndex(pathname: string): number {
   return -1
 }
 
+interface IndicatorState {
+  left: number
+  width: number
+  visible: boolean
+  animate: boolean
+}
+
 function SlidingNavTabs({
   ariaLabel,
   mobile = false,
@@ -30,62 +37,89 @@ function SlidingNavTabs({
   const activeIndex = getActiveNavIndex(pathname)
   const activeIndexRef = useRef(activeIndex)
   const containerRef = useRef<HTMLElement | null>(null)
-  const indicatorRef = useRef<HTMLSpanElement | null>(null)
   const itemRefs = useRef<Array<HTMLAnchorElement | null>>([])
   const hasMeasuredRef = useRef(false)
-  const lastContainerWidthRef = useRef(0)
+  const [indicator, setIndicator] = useState<IndicatorState>({
+    left: 0,
+    width: 0,
+    visible: false,
+    animate: false,
+  })
 
-  const positionIndicator = (index: number, animate: boolean) => {
-    const indicator = indicatorRef.current
-    if (!indicator) return
-
+  const measureIndicator = useCallback((index: number, animate: boolean) => {
     if (index < 0) {
-      indicator.style.opacity = '0'
+      hasMeasuredRef.current = false
+      setIndicator((prev) =>
+        prev.visible ? { ...prev, visible: false, animate: false } : prev,
+      )
+      return
+    }
+
+    const container = containerRef.current
+    const activeEl = itemRefs.current[index]
+    if (!container || !activeEl) return
+
+    const containerRect = container.getBoundingClientRect()
+    const activeRect = activeEl.getBoundingClientRect()
+    if (containerRect.width === 0 || activeRect.width === 0) {
       hasMeasuredRef.current = false
       return
     }
 
-    const activeEl = itemRefs.current[index]
-    if (!activeEl || activeEl.offsetWidth === 0) return
+    const left = activeRect.left - containerRect.left - container.clientLeft
+    const width = activeRect.width
+    const shouldAnimate = animate && hasMeasuredRef.current
+    hasMeasuredRef.current = true
 
-    if (!animate) {
-      indicator.style.transition = 'none'
-      indicator.style.width = `${activeEl.offsetWidth}px`
-      indicator.style.transform = `translate3d(${activeEl.offsetLeft}px, 0, 0)`
-      indicator.style.opacity = '1'
-      void indicator.offsetWidth
-      indicator.style.transition = ''
-      hasMeasuredRef.current = true
-      return
-    }
-
-    indicator.style.transition = ''
-    indicator.style.width = `${activeEl.offsetWidth}px`
-    indicator.style.transform = `translate3d(${activeEl.offsetLeft}px, 0, 0)`
-    indicator.style.opacity = '1'
-  }
+    setIndicator((prev) => {
+      if (
+        prev.visible &&
+        Math.abs(prev.left - left) < 0.5 &&
+        Math.abs(prev.width - width) < 0.5 &&
+        prev.animate === shouldAnimate
+      ) {
+        return prev
+      }
+      return { left, width, visible: true, animate: shouldAnimate }
+    })
+  }, [])
 
   useLayoutEffect(() => {
     activeIndexRef.current = activeIndex
-    positionIndicator(activeIndex, hasMeasuredRef.current)
-  }, [activeIndex])
+    measureIndicator(activeIndex, true)
+  }, [activeIndex, measureIndicator])
 
   useEffect(() => {
     const container = containerRef.current
-    if (!container || typeof ResizeObserver === 'undefined') return
+    if (!container) return
 
-    lastContainerWidthRef.current = container.clientWidth
-    const observer = new ResizeObserver(() => {
-      const nextWidth = container.clientWidth
-      if (nextWidth === 0 || nextWidth === lastContainerWidthRef.current) return
-      lastContainerWidthRef.current = nextWidth
-      if (activeIndexRef.current >= 0) {
-        positionIndicator(activeIndexRef.current, false)
+    const resync = () => measureIndicator(activeIndexRef.current, false)
+
+    let observer: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(resync)
+      observer.observe(container)
+      for (const item of itemRefs.current) {
+        if (item) observer.observe(item)
       }
-    })
-    observer.observe(container)
-    return () => observer.disconnect()
-  }, [])
+    }
+
+    window.addEventListener('resize', resync)
+
+    let cancelled = false
+    const fonts = document.fonts
+    if (fonts?.ready) {
+      void fonts.ready.then(() => {
+        if (!cancelled) resync()
+      })
+    }
+
+    return () => {
+      cancelled = true
+      observer?.disconnect()
+      window.removeEventListener('resize', resync)
+    }
+  }, [measureIndicator])
 
   return (
     <nav
@@ -98,9 +132,13 @@ function SlidingNavTabs({
       )}
     >
       <span
-        ref={indicatorRef}
         aria-hidden="true"
-        style={{ opacity: 0 }}
+        style={{
+          width: `${indicator.width}px`,
+          transform: `translate3d(${indicator.left}px, 0, 0)`,
+          opacity: indicator.visible ? 1 : 0,
+          transition: indicator.animate ? undefined : 'none',
+        }}
         className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full bg-emerald-brand shadow-xs transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
       />
       {navItems.map(({ to, label, icon: Icon, end }, index) => (

@@ -29,7 +29,7 @@ export function HomePage() {
 
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-muted sm:text-base">
           Check how clean Great Britain&apos;s electricity grid is over the next three days, find
-          the greenest window to charge your EV, and reserve available chargers in UK time.
+          the greenest window to charge your EV, and reserve available chargers.
         </p>
       </div>
     </section>
