@@ -9,4 +9,6 @@ internal sealed record OptimalChargingResponse(
     int AvailableSlots,
     int ExpectedSlots,
     bool IsStale,
-    DateTime FetchedAt);
+    DateTime FetchedAt,
+    Guid? ChargerId = null,
+    string? ChargerName = null);

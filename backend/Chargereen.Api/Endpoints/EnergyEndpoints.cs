@@ -17,5 +17,14 @@ internal static class EnergyEndpoints
         .WithName("GetDailyEnergyMix")
         .Produces<DailyEnergyResponse>()
         .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        group.MapGet("/forecast", async (IEnergyMixService service, CancellationToken ct) =>
+        {
+            var result = await service.GetForecastAsync(ct);
+            return result.ToHttpResult();
+        })
+        .WithName("GetEnergyForecast")
+        .Produces<EnergyForecastResponse>()
+        .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
     }
 }

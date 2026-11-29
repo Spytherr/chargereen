@@ -107,3 +107,67 @@ export function getTopCleanSources(
     .sort((a, b) => b.value - a.value)
     .slice(0, limit)
 }
+
+export interface FuelBarSegment {
+  meta: FuelMeta
+  value: number | null
+  leftPercent: number
+  widthPercent: number
+}
+
+/**
+ * Computes the horizontal [leftPercent, widthPercent] slice of a single fuel
+ * on a 0–100% DayMixCard progress bar:
+ * - Clean sources sit sequentially inside the left green region [0%, cleanEnergyPercentage%].
+ * - Non-clean sources sit sequentially inside the right track [cleanEnergyPercentage%, 100%],
+ *   anchored from the right edge so they align with the non-clean portion of the bar.
+ */
+export function getFuelBarSegment(
+  day: DailyEnergyMix,
+  fuelKey: string,
+  orderedFuelKeys: string[],
+): FuelBarSegment | null {
+  if (day.status === 'unavailable' || !day.generationMix || day.cleanEnergyPercentage === null) {
+    return null
+  }
+
+  const meta = getFuelMeta(fuelKey)
+  const rawValue = day.generationMix[fuelKey] ?? null
+  if (rawValue === null || rawValue <= 0) {
+    return { meta, value: rawValue, leftPercent: 0, widthPercent: 0 }
+  }
+
+  const cleanTotal = Math.max(0, Math.min(100, day.cleanEnergyPercentage))
+
+  if (meta.isClean) {
+    const cleanKeys = orderedFuelKeys.filter((key) => getFuelMeta(key).isClean)
+    const cleanSum = cleanKeys.reduce((acc, key) => acc + Math.max(0, day.generationMix?.[key] ?? 0), 0)
+    const scale = cleanSum > cleanTotal && cleanSum > 0 ? cleanTotal / cleanSum : 1
+
+    let offset = 0
+    for (const key of cleanKeys) {
+      if (key === fuelKey) break
+      offset += Math.max(0, day.generationMix[key] ?? 0) * scale
+    }
+
+    const leftPercent = Math.max(0, Math.min(cleanTotal, offset))
+    const widthPercent = Math.max(0, Math.min(cleanTotal - leftPercent, rawValue * scale))
+    return { meta, value: rawValue, leftPercent, widthPercent }
+  }
+
+  const otherKeys = orderedFuelKeys.filter((key) => !getFuelMeta(key).isClean)
+  const remainingSpace = Math.max(0, 100 - cleanTotal)
+  const otherSum = otherKeys.reduce((acc, key) => acc + Math.max(0, day.generationMix?.[key] ?? 0), 0)
+  const scale = otherSum > remainingSpace && otherSum > 0 ? remainingSpace / otherSum : 1
+
+  let offsetFromRight = 0
+  for (const key of otherKeys) {
+    if (key === fuelKey) break
+    offsetFromRight += Math.max(0, day.generationMix[key] ?? 0) * scale
+  }
+
+  const clampedRight = Math.max(0, Math.min(remainingSpace, offsetFromRight))
+  const widthPercent = Math.max(0, Math.min(remainingSpace - clampedRight, rawValue * scale))
+  const leftPercent = Math.max(cleanTotal, 100 - clampedRight - widthPercent)
+  return { meta, value: rawValue, leftPercent, widthPercent }
+}

@@ -7,4 +7,5 @@ internal interface IChargerService
 {
     Task<ChargerResponse[]> GetAllAsync(CancellationToken ct);
     Task<ServiceResult<OccupiedInterval[]>> GetOccupancyAsync(Guid id, DateTimeOffset from, DateTimeOffset to, CancellationToken ct);
+    Task<OccupiedInterval[]> GetAllOccupancyAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct);
 }

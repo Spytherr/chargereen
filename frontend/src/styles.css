@@ -248,3 +248,41 @@
   background-color: transparent;
   color: var(--color-ink);
 }
+
+/* Smooth cross-highlighting on the daily stacked generation chart */
+.daily-mix-chart .recharts-tooltip-cursor,
+.daily-mix-chart .recharts-tooltip-wrapper {
+  pointer-events: none;
+}
+
+.daily-mix-chart .recharts-bar {
+  cursor: pointer;
+  transition:
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity;
+}
+
+.daily-mix-chart .recharts-bar.is-fuel-dimmed {
+  opacity: 0.18;
+}
+
+.daily-mix-chart .recharts-bar.is-fuel-active {
+  opacity: 1;
+  filter: brightness(1.14);
+}
+
+@keyframes fuelBadgeFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fuel-badge-enter {
+  animation: fuelBadgeFadeIn 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

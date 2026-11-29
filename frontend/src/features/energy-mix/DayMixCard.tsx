@@ -1,17 +1,31 @@
 import { AlertTriangle, CheckCircle2, CloudOff, Sparkles } from 'lucide-react'
+import { useMemo } from 'react'
 import { Badge, Card } from '../../components/ui'
 import type { DailyEnergyMix } from '../../lib/api'
 import { cn } from '../../lib/cn'
-import { type DailyComparisonSummary, getTopCleanSources } from '../../lib/fuels'
+import {
+  type DailyComparisonSummary,
+  type FuelBarSegment,
+  getFuelBarSegment,
+  getTopCleanSources,
+} from '../../lib/fuels'
 import { formatPercent, formatUkCalendarDate, getRelativeDayLabel } from '../../lib/ukTime'
 
 interface DayMixCardProps {
   day: DailyEnergyMix
   index: number
   summary: DailyComparisonSummary
+  activeFuel?: string | null
+  onHoverFuel?: (fuelKey: string | null) => void
 }
 
-export function DayMixCard({ day, index, summary }: DayMixCardProps) {
+export function DayMixCard({
+  day,
+  index,
+  summary,
+  activeFuel = null,
+  onHoverFuel,
+}: DayMixCardProps) {
   const isCleanestComplete = summary.cleanestCompleteDate === day.date
   const isPartialLeader = summary.isPartialLeader && summary.cleanestAvailableDate === day.date
   const isUnavailable = day.status === 'unavailable' || day.cleanEnergyPercentage === null
@@ -19,7 +33,19 @@ export function DayMixCard({ day, index, summary }: DayMixCardProps) {
     day.cleanEnergyPercentage === null
       ? 0
       : Math.max(0, Math.min(100, day.cleanEnergyPercentage))
-  const topCleanSources = getTopCleanSources(day.generationMix, 3)
+  const topCleanSources = useMemo(() => getTopCleanSources(day.generationMix, 3), [day.generationMix])
+  const fuelSegments = useMemo(
+    () =>
+      isUnavailable
+        ? []
+        : summary.orderedFuelKeys
+            .map((key) => getFuelBarSegment(day, key, summary.orderedFuelKeys))
+            .filter((seg): seg is FuelBarSegment => seg !== null && seg.widthPercent > 0),
+    [day, isUnavailable, summary.orderedFuelKeys],
+  )
+  const highlightedSegment = activeFuel
+    ? getFuelBarSegment(day, activeFuel, summary.orderedFuelKeys)
+    : null
 
   return (
     <Card
@@ -70,18 +96,35 @@ export function DayMixCard({ day, index, summary }: DayMixCardProps) {
         </h3>
 
         <div className="mt-4">
-          <p className="text-xs font-medium text-ink-muted">Clean energy share</p>
+          <div className="flex min-h-4 items-center justify-between gap-2">
+            <p className="text-xs font-medium text-ink-muted">Clean energy share</p>
+            {highlightedSegment && !isUnavailable && (
+              <span
+                key={highlightedSegment.meta.key}
+                className="fuel-badge-enter inline-flex items-center gap-1.5 text-xs font-semibold text-ink tabular-nums"
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: highlightedSegment.meta.color }}
+                  aria-hidden="true"
+                />
+                <span>{highlightedSegment.meta.label}</span>
+                <span>{formatPercent(highlightedSegment.value)}</span>
+              </span>
+            )}
+          </div>
           <p
             className={cn(
-              'mt-1 font-[var(--font-display)] text-4xl font-extrabold tracking-tight tabular-nums',
+              'mt-1 font-[var(--font-display)] text-4xl font-extrabold tracking-tight tabular-nums transition-opacity duration-250 ease-out',
               isUnavailable ? 'text-ink-subtle' : 'text-ink',
+              activeFuel && !isUnavailable && 'opacity-70',
             )}
           >
             {formatPercent(day.cleanEnergyPercentage)}
           </p>
 
           <div
-            className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-surface-subtle"
+            className="relative mt-3 h-2.5 w-full overflow-hidden rounded-full bg-surface-subtle"
             role="progressbar"
             aria-label={`Clean energy share for ${formatUkCalendarDate(day.date)}`}
             aria-valuemin={0}
@@ -91,12 +134,33 @@ export function DayMixCard({ day, index, summary }: DayMixCardProps) {
             {!isUnavailable && (
               <div
                 className={cn(
-                  'h-full rounded-full transition-all duration-500',
+                  'h-full rounded-full transition-opacity duration-250 ease-out',
                   isCleanestComplete ? 'bg-emerald-brand' : 'bg-emerald-brand/60',
+                  activeFuel ? 'opacity-20' : 'opacity-100',
                 )}
                 style={{ width: `${clampedClean}%` }}
               />
             )}
+            {fuelSegments.map((segment) => {
+              const isActive = activeFuel === segment.meta.key
+              return (
+                <div
+                  key={segment.meta.key}
+                  aria-hidden="true"
+                  data-highlighted-fuel={isActive ? segment.meta.key : undefined}
+                  className={cn(
+                    'pointer-events-none absolute inset-y-0 rounded-full transition-opacity duration-250 ease-out',
+                    isActive ? 'opacity-100' : 'opacity-0',
+                  )}
+                  style={{
+                    left: `${segment.leftPercent}%`,
+                    width: `${segment.widthPercent}%`,
+                    backgroundColor: segment.meta.color,
+                    boxShadow: `0 0 10px ${segment.meta.color}88`,
+                  }}
+                />
+              )
+            })}
           </div>
         </div>
 
@@ -111,20 +175,44 @@ export function DayMixCard({ day, index, summary }: DayMixCardProps) {
                 Top clean sources
               </p>
               <ul className="mt-2 flex flex-wrap gap-1.5">
-                {topCleanSources.map(({ meta, value }) => (
-                  <li
-                    key={meta.key}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-canvas/70 px-2 py-1 text-xs font-medium text-ink tabular-nums"
-                  >
-                    <span
-                      className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: meta.color }}
-                      aria-hidden="true"
-                    />
-                    <span>{meta.label}</span>
-                    <span className="font-semibold text-ink">{formatPercent(value)}</span>
-                  </li>
-                ))}
+                {topCleanSources.map(({ meta, value }) => {
+                  const isHighlighted = activeFuel === meta.key
+                  const isDimmed = activeFuel !== null && !isHighlighted
+                  return (
+                    <li key={meta.key}>
+                      <button
+                        type="button"
+                        onMouseEnter={() => onHoverFuel?.(meta.key)}
+                        onMouseLeave={() => onHoverFuel?.(null)}
+                        onFocus={() => onHoverFuel?.(meta.key)}
+                        onBlur={() => onHoverFuel?.(null)}
+                        className={cn(
+                          'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-medium text-ink tabular-nums transition-all duration-200',
+                          isHighlighted
+                            ? 'bg-surface-subtle'
+                            : 'border-border/80 bg-canvas/70 hover:border-border-strong',
+                          isDimmed && 'opacity-40',
+                        )}
+                        style={
+                          isHighlighted
+                            ? {
+                                borderColor: meta.color,
+                                boxShadow: `0 0 0 1px ${meta.color}55`,
+                              }
+                            : undefined
+                        }
+                      >
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: meta.color }}
+                          aria-hidden="true"
+                        />
+                        <span>{meta.label}</span>
+                        <span className="font-semibold text-ink">{formatPercent(value)}</span>
+                      </button>
+                    </li>
+                  )
+                })}
               </ul>
             </div>
           )}

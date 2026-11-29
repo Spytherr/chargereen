@@ -10,7 +10,12 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { AlertBanner, Badge, Button, Card, Skeleton } from '../../components/ui'
-import { getErrorMessage, type OptimalChargingResponse } from '../../lib/api'
+import {
+  type ChargerResponse,
+  getErrorMessage,
+  type OptimalChargingResponse,
+  SMART_AVAILABILITY_GRID_ONLY,
+} from '../../lib/api'
 import {
   crossesUkMidnight,
   formatPercent,
@@ -21,6 +26,9 @@ import {
 
 interface OptimalWindowCardProps {
   hours: number
+  availabilityMode: string
+  chargers: ChargerResponse[]
+  selectedChargerName?: string | null
   data?: OptimalChargingResponse
   isPending: boolean
   isFetching: boolean
@@ -28,10 +36,14 @@ interface OptimalWindowCardProps {
   error: unknown
   onRetry: () => void
   onSelectDuration: (hours: number) => void
+  onSwitchToGridOnly?: () => void
 }
 
 export function OptimalWindowCard({
   hours,
+  availabilityMode,
+  chargers,
+  selectedChargerName,
   data,
   isPending,
   isFetching,
@@ -39,6 +51,7 @@ export function OptimalWindowCard({
   error,
   onRetry,
   onSelectDuration,
+  onSwitchToGridOnly,
 }: OptimalWindowCardProps) {
   if (isPending) {
     return (
@@ -80,6 +93,47 @@ export function OptimalWindowCard({
     )
   }
 
+  if (data?.status === 'noAvailableWindow') {
+    return (
+      <Card role="status" aria-live="polite" className="p-6 sm:p-8">
+        <div className="flex items-start gap-3.5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-soft text-amber-ink">
+            <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div className="space-y-2">
+            <Badge variant="amber">
+              {selectedChargerName
+                ? 'Charger fully booked in forecast range'
+                : 'All chargers booked in forecast range'}
+            </Badge>
+            <h2 className="text-xl font-bold text-ink">
+              {selectedChargerName
+                ? `No free ${hours}-hour window on ${selectedChargerName}`
+                : `No free ${hours}-hour window on any charger`}
+            </h2>
+            <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
+              {selectedChargerName
+                ? `Every continuous ${hours}-hour window in the next two UK days overlaps an active reservation on ${selectedChargerName}. Try a shorter duration, another charger, or view the grid-only optimum.`
+                : `Every continuous ${hours}-hour window in the next two UK days is already booked across all demo chargers. Try a shorter duration or view the grid-only optimum.`}
+            </p>
+            <div className="flex flex-wrap items-center gap-2.5 pt-2">
+              {onSwitchToGridOnly && (
+                <Button variant="primary" size="sm" onClick={onSwitchToGridOnly}>
+                  Show UK grid only
+                </Button>
+              )}
+              {hours > 1 && (
+                <Button variant="secondary" size="sm" onClick={() => onSelectDuration(hours - 1)}>
+                  Try {hours - 1} {hours - 1 === 1 ? 'hour' : 'hours'} instead
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </Card>
+    )
+  }
+
   if (!data || data.status === 'insufficientData' || !data.startAt || !data.endAt) {
     return (
       <Card role="status" aria-live="polite" className="p-6 sm:p-8">
@@ -116,7 +170,21 @@ export function OptimalWindowCard({
 
   const isOvernight = crossesUkMidnight(data.startAt, data.endAt)
   const isPartialForecast = data.availableSlots < data.expectedSlots
-  const bookingUrl = `/reservations?startAt=${encodeURIComponent(data.startAt)}&durationHours=${data.durationHours}`
+  const resolvedChargerId = data.chargerId ?? null
+  const resolvedChargerName =
+    data.chargerName ??
+    (resolvedChargerId ? chargers.find((c) => c.id === resolvedChargerId)?.name ?? null : null)
+  const isAvailabilityChecked =
+    availabilityMode !== SMART_AVAILABILITY_GRID_ONLY && Boolean(resolvedChargerId)
+
+  const bookingParams = new URLSearchParams({
+    startAt: data.startAt,
+    durationHours: String(data.durationHours),
+  })
+  if (resolvedChargerId) {
+    bookingParams.set('chargerId', resolvedChargerId)
+  }
+  const bookingUrl = `/reservations?${bookingParams.toString()}`
 
   const clampedClean =
     data.cleanEnergyPercentage === null
@@ -133,7 +201,9 @@ export function OptimalWindowCard({
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="emerald">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            Cleanest {data.durationHours}-hour window
+            {isAvailabilityChecked
+              ? `Cleanest free ${data.durationHours}h window · ${resolvedChargerName ?? 'Available bay'}`
+              : `Cleanest ${data.durationHours}-hour window`}
           </Badge>
           {isOvernight && (
             <Badge variant="default">
@@ -231,7 +301,9 @@ export function OptimalWindowCard({
             {formatUkUpdatedAt(data.fetchedAt)}
           </p>
           <p>
-            Reflects the cleanest grid window; charger availability is confirmed during booking.
+            {isAvailabilityChecked
+              ? `Checked free on ${resolvedChargerName ?? 'this charger'}; final availability is confirmed when you book.`
+              : 'UK grid optimum only — charger availability is not filtered in this mode.'}
           </p>
         </div>
 

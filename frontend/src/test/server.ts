@@ -4,6 +4,7 @@ import {
   API_BASE_URL,
   type ChargerResponse,
   type DailyEnergyResponse,
+  type EnergyForecastResponse,
   type OptimalChargingResponse,
 } from '../lib/api'
 
@@ -102,14 +103,55 @@ export const sampleOptimal3h: OptimalChargingResponse = {
   fetchedAt: '2026-11-26T12:00:00Z',
 }
 
+export const sampleEnergyForecast: EnergyForecastResponse = {
+  timeZone: 'Europe/London',
+  from: '2026-11-26T00:00:00Z',
+  to: '2026-11-29T00:00:00Z',
+  fetchedAt: '2026-11-26T12:00:00Z',
+  isStale: false,
+  availableSlots: 3,
+  expectedSlots: 144,
+  slots: [
+    {
+      from: '2026-11-26T00:00:00Z',
+      to: '2026-11-26T00:30:00Z',
+      generationMix: { wind: 42, solar: 0, nuclear: 16, hydro: 2, biomass: 8, gas: 32, imports: 0, other: 0, coal: 0 },
+      cleanEnergyPercentage: 68.0,
+    },
+    {
+      from: '2026-11-26T00:30:00Z',
+      to: '2026-11-26T01:00:00Z',
+      generationMix: { wind: 54, solar: 0, nuclear: 16, hydro: 2, biomass: 9, gas: 19, imports: 0, other: 0, coal: 0 },
+      cleanEnergyPercentage: 81.0,
+    },
+    {
+      from: '2026-11-26T02:00:00Z',
+      to: '2026-11-26T02:30:00Z',
+      generationMix: { wind: 45, solar: 0, nuclear: 15, hydro: 2, biomass: 8, gas: 30, imports: 0, other: 0, coal: 0 },
+      cleanEnergyPercentage: 70.0,
+    },
+  ],
+}
+
 export const defaultHandlers = [
   http.get(`${API_BASE_URL}/health`, () => HttpResponse.json({ status: 'healthy' })),
   http.get(`${API_BASE_URL}/api/energy/daily`, () => HttpResponse.json(sampleDailyEnergy)),
+  http.get(`${API_BASE_URL}/api/energy/forecast`, () => HttpResponse.json(sampleEnergyForecast)),
   http.get(`${API_BASE_URL}/api/charging/optimal`, ({ request }) => {
-    const hours = Number(new URL(request.url).searchParams.get('hours') ?? '3')
+    const url = new URL(request.url)
+    const hours = Number(url.searchParams.get('hours') ?? '3')
+    const chargerId = url.searchParams.get('chargerId')
+    const availableOnly = url.searchParams.get('availableOnly') === 'true'
+    const resolvedCharger = chargerId
+      ? sampleChargers.find((c) => c.id === chargerId) ?? null
+      : availableOnly
+        ? sampleChargers[0]
+        : null
     return HttpResponse.json({
       ...sampleOptimal3h,
       durationHours: hours,
+      chargerId: resolvedCharger?.id ?? chargerId,
+      chargerName: resolvedCharger?.name ?? null,
       endAt: new Date(
         Date.parse(sampleOptimal3h.startAt!) + hours * 60 * 60 * 1000,
       ).toISOString(),

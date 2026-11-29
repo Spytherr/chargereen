@@ -3,6 +3,7 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock,
+  Download,
   Moon,
   RefreshCw,
   Trash2,
@@ -20,9 +21,15 @@ import {
   CardTitle,
   Skeleton,
 } from '../../components/ui'
-import { getErrorMessage, type ReservationResponse, type ReservationStatus } from '../../lib/api'
+import {
+  type ChargerResponse,
+  getErrorMessage,
+  type ReservationResponse,
+  type ReservationStatus,
+} from '../../lib/api'
 import { useBookingSession } from '../../lib/bookingSession'
 import { cn } from '../../lib/cn'
+import { downloadReservationIcs } from '../../lib/icsExport'
 import {
   crossesUkMidnight,
   formatUkDateFromInstant,
@@ -37,7 +44,7 @@ const STATUS_META: Record<ReservationStatus, { label: string; variant: BadgeVari
   cancelled: { label: 'Cancelled', variant: 'default' },
 }
 
-export function ReservationsList() {
+export function ReservationsList({ chargers = [] }: { chargers?: ChargerResponse[] }) {
   const { token, sessionRejected, isCreatingSession, startFreshSession } = useBookingSession()
   const { data, isPending, isFetching, isError, error, refetch } = useOwnReservations()
   const cancelMutation = useCancelReservation()
@@ -228,20 +235,37 @@ export function ReservationsList() {
                       </p>
                     </div>
 
-                    {canCancel && !isConfirming && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => {
-                          setConfirmingId(reservation.id)
-                          cancelMutation.reset()
-                        }}
-                        className="shrink-0 self-start"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Cancel
-                      </Button>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2 self-start">
+                      {!isCancelled && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            const location = chargers.find(
+                              (c) => c.id === reservation.chargerId,
+                            )?.location
+                            downloadReservationIcs(reservation, location)
+                          }}
+                        >
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                          Export .ics
+                        </Button>
+                      )}
+                      {canCancel && !isConfirming && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            setConfirmingId(reservation.id)
+                            cancelMutation.reset()
+                          }}
+                          className="shrink-0"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Cancel
+                        </Button>
+                      )}
+                    </div>
                   </div>
 
                   {isConfirming && (

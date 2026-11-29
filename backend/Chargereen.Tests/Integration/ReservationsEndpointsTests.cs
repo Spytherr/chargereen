@@ -3,11 +3,13 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Chargereen.Api.Clients;
 using Chargereen.Api.Common;
 using Chargereen.Api.Data;
 using Chargereen.Api.Dtos.Reservations;
 using Chargereen.Api.Models;
 using Chargereen.Api.Services;
+using Chargereen.Tests.Unit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -481,6 +483,101 @@ public class ReservationsEndpointsTests(PostgresApiFixture fixture)
         Assert.Equal(HttpStatusCode.Created, second.StatusCode);
         Assert.Equal(HttpStatusCode.TooManyRequests, third.StatusCode);
         Assert.Equal("application/problem+json", third.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task Optimal_charging_with_charger_filter_respects_active_bookings_and_releases_cancelled_slots()
+    {
+        var tomorrowNoon = new DateTimeOffset(2026, 11, 27, 12, 0, 0, TimeSpan.Zero);
+        var forecastClient = new SampleForecastClient(
+            PostgresApiFixture.DefaultNow,
+            SampleForecastClient.Slot(tomorrowNoon, 95),
+            SampleForecastClient.Slot(tomorrowNoon.AddMinutes(30), 95),
+            SampleForecastClient.Slot(tomorrowNoon.AddHours(1), 80),
+            SampleForecastClient.Slot(tomorrowNoon.AddMinutes(90), 80));
+
+        using var app = fixture.WithServices(services =>
+            services.AddSingleton<ICarbonIntensityClient>(forecastClient));
+        using var client = app.CreateClient();
+
+        using var sessionRes = await client.PostAsync("/api/sessions", null);
+        var token = (await sessionRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString()!;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        using var booked = await PostReservationAsync(client, LondonId, tomorrowNoon, 1);
+        Assert.Equal(HttpStatusCode.Created, booked.StatusCode);
+        var bookingId = (await booked.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        // Grid-only recommendation remains unaffected by charger reservations.
+        var gridOnly = await client.GetFromJsonAsync<JsonElement>("/api/charging/optimal?hours=1");
+        Assert.Equal("2026-11-27T12:00:00Z", gridOnly.GetProperty("startAt").GetString());
+        Assert.Equal(95m, gridOnly.GetProperty("cleanEnergyPercentage").GetDecimal());
+
+        // London Central skips the booked 12:00-13:00 hour and picks the adjacent 13:00-14:00 hour.
+        var londonBest = await client.GetFromJsonAsync<JsonElement>($"/api/charging/optimal?hours=1&chargerId={LondonId}");
+        Assert.Equal("found", londonBest.GetProperty("status").GetString());
+        Assert.Equal(LondonId, londonBest.GetProperty("chargerId").GetGuid());
+        Assert.Equal("2026-11-27T13:00:00Z", londonBest.GetProperty("startAt").GetString());
+        Assert.Equal(80m, londonBest.GetProperty("cleanEnergyPercentage").GetDecimal());
+
+        // Manchester Hub is still free at 12:00-13:00.
+        var manchesterBest = await client.GetFromJsonAsync<JsonElement>($"/api/charging/optimal?hours=1&chargerId={ManchesterId}");
+        Assert.Equal("2026-11-27T12:00:00Z", manchesterBest.GetProperty("startAt").GetString());
+        Assert.Equal(95m, manchesterBest.GetProperty("cleanEnergyPercentage").GetDecimal());
+
+        // Cancelling London's booking restores 12:00-13:00 as the cleanest available window.
+        using var cancel = await client.DeleteAsync($"/api/reservations/{bookingId}");
+        Assert.Equal(HttpStatusCode.NoContent, cancel.StatusCode);
+        var londonAfterCancel = await client.GetFromJsonAsync<JsonElement>($"/api/charging/optimal?hours=1&chargerId={LondonId}");
+        Assert.Equal("2026-11-27T12:00:00Z", londonAfterCancel.GetProperty("startAt").GetString());
+        Assert.Equal(95m, londonAfterCancel.GetProperty("cleanEnergyPercentage").GetDecimal());
+
+        // Unknown charger returns 404.
+        using var unknown = await client.GetAsync($"/api/charging/optimal?hours=1&chargerId={Guid.NewGuid()}");
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+    }
+
+    [Fact]
+    public async Task Optimal_charging_with_available_only_switches_free_charger_and_advances_when_all_bays_booked()
+    {
+        var tomorrowNoon = new DateTimeOffset(2026, 11, 27, 12, 0, 0, TimeSpan.Zero);
+        var forecastClient = new SampleForecastClient(
+            PostgresApiFixture.DefaultNow,
+            SampleForecastClient.Slot(tomorrowNoon, 95),
+            SampleForecastClient.Slot(tomorrowNoon.AddMinutes(30), 95),
+            SampleForecastClient.Slot(tomorrowNoon.AddHours(1), 80),
+            SampleForecastClient.Slot(tomorrowNoon.AddMinutes(90), 80));
+
+        using var app = fixture.WithServices(services =>
+            services.AddSingleton<ICarbonIntensityClient>(forecastClient));
+        using var client = app.CreateClient();
+
+        using var sessionRes = await client.PostAsync("/api/sessions", null);
+        var token = (await sessionRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString()!;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        // Book Birmingham Station (first alphabetically) at 12:00-13:00 -> availableOnly=true recommends London Central.
+        using var bookBirmingham = await PostReservationAsync(client, BirminghamId, tomorrowNoon, 1);
+        Assert.Equal(HttpStatusCode.Created, bookBirmingham.StatusCode);
+
+        var anyAfterBirmingham = await client.GetFromJsonAsync<JsonElement>("/api/charging/optimal?hours=1&availableOnly=true");
+        Assert.Equal("found", anyAfterBirmingham.GetProperty("status").GetString());
+        Assert.Equal("2026-11-27T12:00:00Z", anyAfterBirmingham.GetProperty("startAt").GetString());
+        Assert.Equal(LondonId, anyAfterBirmingham.GetProperty("chargerId").GetGuid());
+        Assert.Equal("London Central", anyAfterBirmingham.GetProperty("chargerName").GetString());
+
+        // Book London Central and Manchester Hub at 12:00-13:00 too -> all bays occupied at 12:00, so advances to 13:00.
+        using var bookLondon = await PostReservationAsync(client, LondonId, tomorrowNoon, 1);
+        using var bookManchester = await PostReservationAsync(client, ManchesterId, tomorrowNoon, 1);
+        Assert.Equal(HttpStatusCode.Created, bookLondon.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, bookManchester.StatusCode);
+
+        var anyAfterAllThree = await client.GetFromJsonAsync<JsonElement>("/api/charging/optimal?hours=1&availableOnly=true");
+        Assert.Equal("found", anyAfterAllThree.GetProperty("status").GetString());
+        Assert.Equal("2026-11-27T13:00:00Z", anyAfterAllThree.GetProperty("startAt").GetString());
+        Assert.Equal(BirminghamId, anyAfterAllThree.GetProperty("chargerId").GetGuid());
+        Assert.Equal("Birmingham Station", anyAfterAllThree.GetProperty("chargerName").GetString());
+        Assert.Equal(80m, anyAfterAllThree.GetProperty("cleanEnergyPercentage").GetDecimal());
     }
 
     private async Task<HttpClient> CreateAuthenticatedClientAsync()

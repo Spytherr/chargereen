@@ -61,7 +61,28 @@ export interface DailyEnergyResponse {
   days: DailyEnergyMix[]
 }
 
-export type OptimalChargingStatus = 'found' | 'insufficientData'
+export interface EnergyForecastSlot {
+  from: string
+  to: string
+  generationMix: Record<string, number>
+  cleanEnergyPercentage: number
+}
+
+export interface EnergyForecastResponse {
+  timeZone: string
+  from: string
+  to: string
+  fetchedAt: string
+  isStale: boolean
+  availableSlots: number
+  expectedSlots: number
+  slots: EnergyForecastSlot[]
+}
+
+export type OptimalChargingStatus = 'found' | 'insufficientData' | 'noAvailableWindow'
+
+export const SMART_AVAILABILITY_ANY = 'any-available'
+export const SMART_AVAILABILITY_GRID_ONLY = 'grid-only'
 
 export interface OptimalChargingResponse {
   status: OptimalChargingStatus
@@ -73,6 +94,8 @@ export interface OptimalChargingResponse {
   expectedSlots: number
   isStale: boolean
   fetchedAt: string
+  chargerId?: string | null
+  chargerName?: string | null
 }
 
 export interface ChargerResponse {
@@ -113,7 +136,10 @@ export interface CreateReservationRequest {
 export const queryKeys = {
   health: ['health'] as const,
   dailyEnergy: ['energy', 'daily'] as const,
-  optimalCharging: (hours: number) => ['charging', 'optimal', hours] as const,
+  energyForecast: ['energy', 'forecast'] as const,
+  optimalChargingRoot: ['charging', 'optimal'] as const,
+  optimalCharging: (hours: number, availabilityMode: string = SMART_AVAILABILITY_GRID_ONLY) =>
+    ['charging', 'optimal', hours, availabilityMode] as const,
   chargers: ['chargers'] as const,
   chargerOccupancyRoot: (chargerId: string) => ['chargers', chargerId, 'occupancy'] as const,
   chargerOccupancy: (chargerId: string, from: string, to: string) =>

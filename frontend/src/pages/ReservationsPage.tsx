@@ -5,12 +5,23 @@ import { OccupancyCalendar } from '../features/reservations/OccupancyCalendar'
 import { ReservationsList } from '../features/reservations/ReservationsList'
 import { useChargers, useOwnReservations } from '../features/reservations/useReservations'
 import { useBookingSession } from '../lib/bookingSession'
-import { getUkIsoDateFromInstant } from '../lib/ukTime'
+import { getUkIsoDateFromInstant, utcInstantToUkFormFields } from '../lib/ukTime'
+
+function getInitialCalendarScrollTime(isoUtc: string | null): string {
+  if (!isoUtc) return '08:00:00'
+  const fields = utcInstantToUkFormFields(isoUtc)
+  if (!fields) return '08:00:00'
+  const hour = Number(fields.time.split(':')[0])
+  if (!Number.isFinite(hour)) return '08:00:00'
+  const targetHour = Math.max(0, Math.min(18, hour - 1))
+  return `${String(targetHour).padStart(2, '0')}:00:00`
+}
 
 export function ReservationsPage() {
   const [searchParams] = useSearchParams()
   const rawStartAt = searchParams.get('startAt')
   const rawDuration = searchParams.get('durationHours')
+  const rawChargerId = searchParams.get('chargerId')
 
   const preselectedStartAt =
     rawStartAt && !Number.isNaN(Date.parse(rawStartAt)) ? rawStartAt : null
@@ -29,7 +40,7 @@ export function ReservationsPage() {
   } = useChargers()
   const { data: ownReservations = [] } = useOwnReservations()
 
-  const [manualChargerId, setManualChargerId] = useState<string>('')
+  const [manualChargerId, setManualChargerId] = useState<string>(rawChargerId ?? '')
   const selectedChargerId =
     manualChargerId && chargers.some((c) => c.id === manualChargerId)
       ? manualChargerId
@@ -38,14 +49,15 @@ export function ReservationsPage() {
   const initialCalendarDate = preselectedStartAt
     ? getUkIsoDateFromInstant(preselectedStartAt)
     : undefined
+  const initialCalendarScrollTime = getInitialCalendarScrollTime(preselectedStartAt)
 
   return (
     <div className="space-y-6 sm:space-y-7">
-      <section className="space-y-1.5">
+      <section className="space-y-1.5 pt-1 text-center">
         <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
           Charger Reservations
         </h1>
-        <p className="max-w-2xl text-sm text-ink-muted sm:text-base">
+        <p className="mx-auto max-w-2xl text-sm text-ink-muted sm:text-base">
           Reserve a demo UK charger for 1–6 whole hours, inspect live availability, and manage your
           bookings.
         </p>
@@ -61,6 +73,7 @@ export function ReservationsPage() {
           onSelectCharger={setManualChargerId}
           preselectedStartAt={preselectedStartAt}
           preselectedDurationHours={preselectedDurationHours}
+          preselectedChargerId={rawChargerId}
           sessionRejected={sessionRejected}
         />
 
@@ -70,10 +83,11 @@ export function ReservationsPage() {
           onSelectCharger={setManualChargerId}
           ownReservations={ownReservations}
           initialDate={initialCalendarDate}
+          initialScrollTime={initialCalendarScrollTime}
         />
       </div>
 
-      <ReservationsList />
+      <ReservationsList chargers={chargers} />
     </div>
   )
 }

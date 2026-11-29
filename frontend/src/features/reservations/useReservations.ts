@@ -84,6 +84,9 @@ export function useCreateReservation() {
           void queryClient.invalidateQueries({
             queryKey: queryKeys.chargerOccupancyRoot(request.chargerId),
           })
+          void queryClient.invalidateQueries({
+            queryKey: queryKeys.optimalChargingRoot,
+          })
         }
         throw error
       }
@@ -92,6 +95,9 @@ export function useCreateReservation() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.reservations })
       void queryClient.invalidateQueries({
         queryKey: queryKeys.chargerOccupancyRoot(created.chargerId),
+      })
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.optimalChargingRoot,
       })
     },
   })
@@ -125,6 +131,9 @@ export function useCancelReservation() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.reservations })
       void queryClient.invalidateQueries({
         queryKey: queryKeys.chargerOccupancyRoot(variables.chargerId),
+      })
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.optimalChargingRoot,
       })
     },
   })

@@ -92,11 +92,56 @@ public class EnergyAndChargingEndpointsTests(WebApplicationFactory<Program> fact
         using var client = app.CreateClient();
 
         using var daily = await client.GetAsync("/api/energy/daily");
+        using var forecast = await client.GetAsync("/api/energy/forecast");
         using var optimal = await client.GetAsync("/api/charging/optimal?hours=1");
 
         Assert.Equal(HttpStatusCode.OK, daily.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, forecast.StatusCode);
         Assert.Equal(HttpStatusCode.OK, optimal.StatusCode);
         Assert.Equal(1, calls);
+
+        var forecastBody = await forecast.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Europe/London", forecastBody.GetProperty("timeZone").GetString());
+        Assert.Equal("2026-11-23T00:00:00Z", forecastBody.GetProperty("from").GetString());
+        Assert.Equal("2026-11-26T00:00:00Z", forecastBody.GetProperty("to").GetString());
+        Assert.Equal(2, forecastBody.GetProperty("availableSlots").GetInt32());
+        Assert.Equal(144, forecastBody.GetProperty("expectedSlots").GetInt32());
+        var slots = forecastBody.GetProperty("slots").EnumerateArray().ToArray();
+        Assert.Equal(2, slots.Length);
+        Assert.Equal("2026-11-23T23:30:00Z", slots[0].GetProperty("from").GetString());
+        Assert.Equal(65.2m, slots[1].GetProperty("cleanEnergyPercentage").GetDecimal());
+    }
+
+    [Theory]
+    [InlineData("?hours=2&chargerId=not-a-guid")]
+    [InlineData("?hours=2&chargerId=00000000-0000-0000-0000-000000000000")]
+    public async Task Invalid_charger_id_returns_field_error_before_fetching(string query)
+    {
+        using var app = WithProvider(_ => throw new InvalidOperationException("Unexpected provider request."));
+        using var client = app.CreateClient();
+        using var response = await client.GetAsync("/api/charging/optimal" + query);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("invalid_charger", body.GetProperty("code").GetString());
+        Assert.NotEmpty(body.GetProperty("errors").GetProperty("chargerId").EnumerateArray());
+    }
+
+    [Theory]
+    [InlineData("?hours=2&availableOnly=maybe")]
+    [InlineData("?hours=2&availableOnly=1")]
+    public async Task Invalid_available_only_returns_field_error_before_fetching(string query)
+    {
+        using var app = WithProvider(_ => throw new InvalidOperationException("Unexpected provider request."));
+        using var client = app.CreateClient();
+        using var response = await client.GetAsync("/api/charging/optimal" + query);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("invalid_availability_filter", body.GetProperty("code").GetString());
+        Assert.NotEmpty(body.GetProperty("errors").GetProperty("availableOnly").EnumerateArray());
     }
 
     [Fact]
@@ -137,6 +182,7 @@ public class EnergyAndChargingEndpointsTests(WebApplicationFactory<Program> fact
 
     [Theory]
     [InlineData("/api/energy/daily")]
+    [InlineData("/api/energy/forecast")]
     [InlineData("/api/charging/optimal?hours=2")]
     public async Task Failed_forecast_returns_service_unavailable(string route)
     {

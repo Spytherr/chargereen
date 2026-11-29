@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { API_BASE_URL, type DailyEnergyResponse, type OptimalChargingResponse } from './lib/api'
 import { crossesUkMidnight, formatUkTimeWithZone } from './lib/ukTime'
 import { renderApp } from './test/renderApp'
-import { sampleDailyEnergy, server } from './test/server'
+import { sampleChargers, sampleDailyEnergy, server } from './test/server'
 
 describe('Dashboard — UK Energy Mix', () => {
   it('displays three days, highlights the cleanest full day, and works without creating a session', async () => {
@@ -24,6 +24,11 @@ describe('Dashboard — UK Energy Mix', () => {
     expect(within(table).getByText('Wind')).toBeInTheDocument()
     expect(within(table).getByText('48.2%')).toBeInTheDocument()
     expect(within(table).getByText('Total clean energy')).toBeInTheDocument()
+
+    // 30-minute clean energy trend chart loads from /api/energy/forecast.
+    expect(await screen.findByText('30-Minute Clean Energy Trend')).toBeInTheDocument()
+    expect(screen.getByText('81.0%')).toBeInTheDocument()
+    expect(screen.getByText('3 / 144 intervals')).toBeInTheDocument()
   })
 
   it('shows N/A for unavailable days and marks a higher partial day without crowning it a full-day winner', async () => {
@@ -104,6 +109,36 @@ describe('Dashboard — UK Energy Mix', () => {
     expect(within(summary).getByText('78.4%')).toBeInTheDocument()
     expect(attempts).toBe(2)
   })
+
+  it('cross-highlights fuel slices on DayMixCard bars (left for clean, right for non-clean) when hovering sources', async () => {
+    const user = userEvent.setup()
+    renderApp(['/'])
+
+    const summary = await screen.findByRole('region', { name: /three-day clean energy summary/i })
+
+    // Hover a clean source pill in DayMixCard -> highlights Wind segment on the left of all 3 cards.
+    const windPills = within(summary).getAllByRole('button', { name: /wind/i })
+    await user.hover(windPills[0])
+
+    const windSegments = summary.querySelectorAll<HTMLElement>('[data-highlighted-fuel="wind"]')
+    expect(windSegments).toHaveLength(3)
+    expect(windSegments[0].style.left).toBe('0%')
+    expect(windSegments[0].style.width).toBe('38.5%')
+
+    // Hover a non-clean source in the legend ("Gas") -> highlights Gas segment on the right side of all 3 cards.
+    const gasButton = screen.getByRole('button', { name: /^gas$/i })
+    await user.hover(gasButton)
+
+    const gasSegments = summary.querySelectorAll<HTMLElement>('[data-highlighted-fuel="gas"]')
+    expect(gasSegments).toHaveLength(3)
+    // Day 0 has clean=66.0%, gas=30.0% -> right-anchored from 70% to 100%.
+    expect(gasSegments[0].style.left).toBe('70%')
+    expect(gasSegments[0].style.width).toBe('30%')
+
+    // Unhover restores default unhighlighted progress bars.
+    await user.unhover(gasButton)
+    expect(summary.querySelectorAll('[data-highlighted-fuel]')).toHaveLength(0)
+  })
 })
 
 describe('Smart Charging — Optimal Window', () => {
@@ -118,7 +153,12 @@ describe('Smart Charging — Optimal Window', () => {
     expect(screen.getByText(/86 \/ 96 slots/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: /book this window/i }))
-    expect(await screen.findByText(/Pre-filled from your/i)).toBeInTheDocument()
+    expect(await screen.findByText(/this slot was available when checked/i)).toBeInTheDocument()
+    expect(screen.queryByText(/Verify charger availability/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /birmingham station/i })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
     expect(screen.getByLabelText(/date \(uk\)/i)).toHaveValue('2026-11-27')
     expect(screen.getByLabelText(/start time \(uk, 24h\)/i)).toHaveValue('23:30')
     expect(screen.getByRole('radio', { name: /3h/i })).toHaveAttribute('aria-checked', 'true')
@@ -241,6 +281,103 @@ describe('Smart Charging — Optimal Window', () => {
 
     await user.click(within(alert).getByRole('button', { name: /try again/i }))
     expect(await screen.findByText('84.6%')).toBeInTheDocument()
+  })
+
+  it('supports Smart Availability any-free-charger, per-charger filtering, noAvailableWindow, grid-only mode, and verified prefill', async () => {
+    const london = sampleChargers[1]
+    const manchester = sampleChargers[2]
+
+    server.use(
+      http.get(`${API_BASE_URL}/api/charging/optimal`, ({ request }) => {
+        const url = new URL(request.url)
+        const chargerId = url.searchParams.get('chargerId')
+        const availableOnly = url.searchParams.get('availableOnly') === 'true'
+        if (availableOnly) {
+          return HttpResponse.json<OptimalChargingResponse>({
+            status: 'found',
+            durationHours: 3,
+            startAt: '2026-11-27T23:30:00Z',
+            endAt: '2026-11-28T02:30:00Z',
+            cleanEnergyPercentage: 84.6,
+            availableSlots: 86,
+            expectedSlots: 96,
+            isStale: false,
+            fetchedAt: '2026-11-26T12:00:00Z',
+            chargerId: london.id,
+            chargerName: london.name,
+          })
+        }
+        if (chargerId === london.id) {
+          return HttpResponse.json<OptimalChargingResponse>({
+            status: 'noAvailableWindow',
+            durationHours: 3,
+            startAt: null,
+            endAt: null,
+            cleanEnergyPercentage: null,
+            availableSlots: 86,
+            expectedSlots: 96,
+            isStale: false,
+            fetchedAt: '2026-11-26T12:00:00Z',
+            chargerId: london.id,
+            chargerName: london.name,
+          })
+        }
+        if (chargerId === manchester.id) {
+          return HttpResponse.json<OptimalChargingResponse>({
+            status: 'found',
+            durationHours: 3,
+            startAt: '2026-11-27T14:00:00Z',
+            endAt: '2026-11-27T17:00:00Z',
+            cleanEnergyPercentage: 76.5,
+            availableSlots: 86,
+            expectedSlots: 96,
+            isStale: false,
+            fetchedAt: '2026-11-26T12:00:00Z',
+            chargerId: manchester.id,
+            chargerName: manchester.name,
+          })
+        }
+        return HttpResponse.json<OptimalChargingResponse>({
+          status: 'found',
+          durationHours: 3,
+          startAt: '2026-11-27T23:30:00Z',
+          endAt: '2026-11-28T02:30:00Z',
+          cleanEnergyPercentage: 84.6,
+          availableSlots: 86,
+          expectedSlots: 96,
+          isStale: false,
+          fetchedAt: '2026-11-26T12:00:00Z',
+        })
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderApp(['/smart-charging'])
+
+    // Default "Any free charger" highlights the free charger returned by the backend.
+    expect(await screen.findByText(/Cleanest free 3h window · London Central/i)).toBeInTheDocument()
+    const select = await screen.findByLabelText(/charger availability/i)
+
+    // Switch to UK grid only (ignore bookings).
+    await user.selectOptions(select, 'grid-only')
+    expect(await screen.findByText(/UK grid optimum only/i)).toBeInTheDocument()
+
+    // Switch to a fully booked charger -> noAvailableWindow.
+    await user.selectOptions(select, london.id)
+    expect(await screen.findByText(/No free 3-hour window on London Central/i)).toBeInTheDocument()
+
+    // Switch to a charger with a free alternative slot -> pre-fills that charger and shows verified notice.
+    await user.selectOptions(select, manchester.id)
+    expect(await screen.findByText('76.5%')).toBeInTheDocument()
+    expect(screen.getByText(/Cleanest free 3h window · Manchester Hub/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: /book this window/i }))
+    expect(await screen.findByRole('radio', { name: /manchester hub/i })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    expect(screen.getByText(/this slot was available when checked/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/start time \(uk, 24h\)/i)).toHaveValue('14:00')
   })
 })
 

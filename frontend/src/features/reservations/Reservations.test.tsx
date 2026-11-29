@@ -9,6 +9,7 @@ import {
   type ReservationResponse,
 } from '../../lib/api'
 import { BOOKING_TOKEN_STORAGE_KEY } from '../../lib/bookingSession'
+import { buildReservationIcs } from '../../lib/icsExport'
 import { addHoursUtc, formatUkTimeWithZone, resolveUkWallClock } from '../../lib/ukTime'
 import { renderApp } from '../../test/renderApp'
 import { sampleChargers, server } from '../../test/server'
@@ -347,5 +348,30 @@ describe('Reservations — booking, calendar, conflicts, cancellation, and sessi
     expect(await screen.findByText('No bookings in this session')).toBeInTheDocument()
     expect(sessionPosts).toBe(1)
     expect(window.localStorage.getItem(BOOKING_TOKEN_STORAGE_KEY)).toBe(freshToken)
+  })
+})
+
+describe('ICS calendar export', () => {
+  it('builds RFC 5545 UTC calendar content with stable UID and proper escaping', () => {
+    const ics = buildReservationIcs(
+      {
+        id: '33333333-3333-4333-8333-333333333333',
+        chargerId: LONDON.id,
+        chargerName: 'London, Central; Bay\\1',
+        startAt: '2026-11-27T23:30:00Z',
+        endAt: '2026-11-28T02:30:00Z',
+        durationHours: 3,
+        status: 'upcoming',
+      },
+      { location: 'London, UK', generatedAtIso: '2026-11-26T12:00:00Z' },
+    )
+
+    expect(ics).toContain('\r\n')
+    expect(ics).toContain('UID:chargereen-33333333-3333-4333-8333-333333333333@chargereen.app\r\n')
+    expect(ics).toContain('DTSTAMP:20261126T120000Z\r\n')
+    expect(ics).toContain('DTSTART:20261127T233000Z\r\n')
+    expect(ics).toContain('DTEND:20261128T023000Z\r\n')
+    expect(ics).toContain('SUMMARY:EV Charging — London\\, Central\\; Bay\\\\1\r\n')
+    expect(ics).toContain('LOCATION:London\\, UK\r\n')
   })
 })

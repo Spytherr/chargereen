@@ -20,6 +20,31 @@ internal sealed class EnergyMixService(ICarbonIntensityClient client, TimeProvid
         });
     }
 
+    public async Task<ServiceResult<EnergyForecastResponse>> GetForecastAsync(CancellationToken ct)
+    {
+        var period = ForecastPeriod.ForEnergyMix(clock);
+        var result = await client.GetGenerationAsync(period, ct);
+        return result.Map(forecast =>
+        {
+            var slots = forecast.Slots
+                .Select(slot => new EnergyForecastSlot(
+                    slot.From.UtcDateTime,
+                    slot.To.UtcDateTime,
+                    slot.GenerationMix,
+                    slot.CleanEnergyPercentage))
+                .ToArray();
+            return new EnergyForecastResponse(
+                "Europe/London",
+                period.FromUtc.UtcDateTime,
+                period.ToUtc.UtcDateTime,
+                forecast.FetchedAt.UtcDateTime,
+                false,
+                forecast.AvailableSlots,
+                period.ExpectedSlots,
+                slots);
+        });
+    }
+
     private static DailyEnergyMix Summarize(GenerationForecast forecast, DateOnly date)
     {
         var day = ForecastPeriod.ForDay(date);

@@ -1,0 +1,271 @@
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import {
+  AlertBanner,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Skeleton,
+} from '../../components/ui'
+import { type EnergyForecastSlot, getErrorMessage } from '../../lib/api'
+import { getTopCleanSources } from '../../lib/fuels'
+import {
+  formatPercent,
+  formatUkDateFromInstant,
+  formatUkShortCalendarDate,
+  formatUkTimeWithZone,
+  getUkIsoDateFromInstant,
+} from '../../lib/ukTime'
+import { useEnergyForecast } from './useEnergyForecast'
+
+const THIRTY_MINUTES_MS = 30 * 60 * 1000
+
+interface TimelinePoint {
+  from: string
+  to: string
+  tickLabel: string
+  dayKey: string
+  cleanEnergyPercentage: number | null
+  slot: EnergyForecastSlot | null
+}
+
+function buildTimeline(
+  fromIso: string,
+  toIso: string,
+  slots: EnergyForecastSlot[],
+): { points: TimelinePoint[]; midnightMarks: Array<{ from: string; label: string }> } {
+  const byStartMs = new Map<number, EnergyForecastSlot>()
+  for (const slot of slots) {
+    byStartMs.set(Date.parse(slot.from), slot)
+  }
+
+  const startMs = Date.parse(fromIso)
+  const endMs = Date.parse(toIso)
+  const points: TimelinePoint[] = []
+  const midnightMarks: Array<{ from: string; label: string }> = []
+  let previousDayKey: string | null = null
+
+  for (let ms = startMs; ms < endMs; ms += THIRTY_MINUTES_MS) {
+    const slot = byStartMs.get(ms) ?? null
+    const isoFrom = slot?.from ?? new Date(ms).toISOString()
+    const isoTo = slot?.to ?? new Date(ms + THIRTY_MINUTES_MS).toISOString()
+    const dayKey = getUkIsoDateFromInstant(isoFrom)
+
+    if (previousDayKey !== null && dayKey !== previousDayKey) {
+      midnightMarks.push({ from: isoFrom, label: formatUkShortCalendarDate(dayKey) })
+    }
+    previousDayKey = dayKey
+
+    const timePart = formatUkTimeWithZone(isoFrom).slice(0, 5)
+    points.push({
+      from: isoFrom,
+      to: isoTo,
+      tickLabel:
+        timePart === '00:00' ? formatUkShortCalendarDate(dayKey) : timePart,
+      dayKey,
+      cleanEnergyPercentage: slot ? Number(slot.cleanEnergyPercentage.toFixed(1)) : null,
+      slot,
+    })
+  }
+
+  return { points, midnightMarks }
+}
+
+function TrendTooltip({
+  active,
+  payload,
+}: {
+  active?: boolean
+  payload?: Array<{ payload: TimelinePoint }>
+}) {
+  const point = payload?.[0]?.payload
+  if (!active || !point) return null
+
+  const topClean = point.slot ? getTopCleanSources(point.slot.generationMix, 3) : []
+
+  return (
+    <div className="min-w-52 rounded-xl border border-border-strong bg-surface p-3.5 text-xs shadow-lg">
+      <p className="font-bold text-ink">{formatUkDateFromInstant(point.from)}</p>
+      <p className="mt-0.5 text-ink-subtle tabular-nums">
+        {formatUkTimeWithZone(point.from)} → {formatUkTimeWithZone(point.to)}
+      </p>
+
+      {point.cleanEnergyPercentage === null ? (
+        <p className="mt-2.5 text-ink-subtle">No forecast interval published.</p>
+      ) : (
+        <div className="mt-2.5 space-y-2">
+          <div className="flex items-center justify-between rounded-lg bg-emerald-soft/75 px-2.5 py-1.5 font-semibold text-emerald-ink tabular-nums">
+            <span>Clean energy</span>
+            <span>{formatPercent(point.cleanEnergyPercentage)}</span>
+          </div>
+          {topClean.length > 0 && (
+            <ul className="space-y-1">
+              {topClean.map(({ meta, value }) => (
+                <li
+                  key={meta.key}
+                  className="flex items-center justify-between gap-3 text-ink-muted tabular-nums"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: meta.color }}
+                    />
+                    {meta.label}
+                  </span>
+                  <span className="font-medium text-ink">{formatPercent(value)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function CleanEnergyTrendChart() {
+  const { data, isPending, isError, error, refetch } = useEnergyForecast()
+
+  if (isPending) {
+    return (
+      <Card className="p-6">
+        <Skeleton className="h-6 w-64" />
+        <Skeleton className="mt-4 h-64 w-full rounded-xl" />
+      </Card>
+    )
+  }
+
+  if (isError) {
+    return (
+      <AlertBanner
+        variant="danger"
+        title="Unable to load 30-minute clean energy trend"
+        message={getErrorMessage(
+          error,
+          'The half-hourly generation forecast is temporarily unavailable.',
+        )}
+        onRetry={() => void refetch()}
+      />
+    )
+  }
+
+  if (!data) return null
+
+  const { points, midnightMarks } = buildTimeline(data.from, data.to, data.slots)
+  const peakSlot = data.slots.reduce<EnergyForecastSlot | null>(
+    (best, slot) => (!best || slot.cleanEnergyPercentage > best.cleanEnergyPercentage ? slot : best),
+    null,
+  )
+
+  return (
+    <Card>
+      <CardHeader className="border-b border-border/70">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>30-Minute Clean Energy Trend</CardTitle>
+            <CardDescription>
+              Half-hourly UK clean energy share across the 3-day window. Gaps indicate unpublished
+              intervals.
+            </CardDescription>
+          </div>
+          <span className="text-xs font-medium text-ink-subtle tabular-nums">
+            {data.availableSlots} / {data.expectedSlots} intervals
+          </span>
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        {data.slots.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-border-strong bg-canvas/60 p-6 text-center text-sm text-ink-muted">
+            No half-hourly forecast intervals are currently available.
+          </p>
+        ) : (
+          <>
+            <div
+              className="h-64 w-full"
+              role="img"
+              aria-label="Line chart of UK clean energy percentage in 30-minute intervals across three days."
+            >
+              <ResponsiveContainer
+                width="100%"
+                height="100%"
+                minWidth={0}
+                minHeight={256}
+                initialDimension={{ width: 640, height: 256 }}
+              >
+                <LineChart data={points} margin={{ top: 10, right: 12, left: -12, bottom: 4 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+                  <XAxis
+                    dataKey="from"
+                    interval={11}
+                    tickFormatter={(iso: string) => {
+                      const pt = points.find((p) => p.from === iso)
+                      return pt?.tickLabel ?? ''
+                    }}
+                    tick={{ fill: 'var(--color-ink-subtle)', fontSize: 11 }}
+                    axisLine={{ stroke: 'var(--color-border-strong)' }}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    domain={[0, 100]}
+                    tickFormatter={(v: number) => `${v}%`}
+                    tick={{ fill: 'var(--color-ink-subtle)', fontSize: 12 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip content={<TrendTooltip />} />
+                  {midnightMarks.map((mark) => (
+                    <ReferenceLine
+                      key={mark.from}
+                      x={mark.from}
+                      stroke="var(--color-border-strong)"
+                      strokeDasharray="4 4"
+                      label={{
+                        value: mark.label,
+                        position: 'insideTopRight',
+                        fill: 'var(--color-ink-subtle)',
+                        fontSize: 11,
+                      }}
+                    />
+                  ))}
+                  <Line
+                    type="monotone"
+                    dataKey="cleanEnergyPercentage"
+                    name="Clean energy"
+                    stroke="var(--color-emerald-brand)"
+                    strokeWidth={2.2}
+                    dot={false}
+                    activeDot={{ r: 4.5, fill: 'var(--color-emerald-brand)', strokeWidth: 0 }}
+                    connectNulls={false}
+                    isAnimationActive={false}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+
+            {peakSlot && (
+              <p className="text-xs text-ink-muted tabular-nums">
+                Peak half-hour:{' '}
+                <strong className="font-semibold text-ink">
+                  {formatPercent(peakSlot.cleanEnergyPercentage)}
+                </strong>{' '}
+                ({formatUkDateFromInstant(peakSlot.from)}, {formatUkTimeWithZone(peakSlot.from)} →{' '}
+                {formatUkTimeWithZone(peakSlot.to)}).
+              </p>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  )
+}

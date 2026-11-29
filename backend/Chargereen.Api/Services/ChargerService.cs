@@ -27,4 +27,17 @@ internal sealed class ChargerService(ChargereenContext context) : IChargerServic
         return ServiceResult<OccupiedInterval[]>.Success(occupied
             .Select(r => new OccupiedInterval(id, r.StartAt.UtcDateTime, r.EndAt.UtcDateTime)).ToArray());
     }
+
+    public async Task<OccupiedInterval[]> GetAllOccupancyAsync(
+        DateTimeOffset from, DateTimeOffset to, CancellationToken ct)
+    {
+        var occupied = await context.Reservations.AsNoTracking()
+            .Where(r => r.CancelledAt == null && r.StartAt < to && r.EndAt > from)
+            .OrderBy(r => r.StartAt)
+            .Select(r => new { r.ChargerId, r.StartAt, r.EndAt })
+            .ToArrayAsync(ct);
+        return occupied
+            .Select(r => new OccupiedInterval(r.ChargerId, r.StartAt.UtcDateTime, r.EndAt.UtcDateTime))
+            .ToArray();
+    }
 }

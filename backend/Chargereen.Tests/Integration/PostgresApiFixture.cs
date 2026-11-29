@@ -40,6 +40,9 @@ public sealed class PostgresApiFixture : IAsyncLifetime
 
     public WebApplicationFactory<Program> WithWritePermitLimit(int limit) => CreateFactory(limit);
 
+    public WebApplicationFactory<Program> WithServices(Action<IServiceCollection> configure) =>
+        Factory.WithWebHostBuilder(builder => builder.ConfigureServices(configure));
+
     public async Task ResetAsync(DateTimeOffset? now = null)
     {
         Clock.Set(now ?? DefaultNow);

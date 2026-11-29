@@ -29,6 +29,7 @@ interface OccupancyCalendarProps {
   onSelectCharger: (id: string) => void
   ownReservations: ReservationResponse[]
   initialDate?: string
+  initialScrollTime?: string
 }
 
 function getInitialCalendarView(): 'timeGridWeek' | 'listWeek' {
@@ -44,6 +45,7 @@ export function OccupancyCalendar({
   onSelectCharger,
   ownReservations,
   initialDate,
+  initialScrollTime = '08:00:00',
 }: OccupancyCalendarProps) {
   const [visibleRange, setVisibleRange] = useState<{ from: string; to: string } | null>(null)
   const [initialView] = useState(getInitialCalendarView)
@@ -182,7 +184,7 @@ export function OccupancyCalendar({
             }}
             allDaySlot={false}
             slotDuration="00:30:00"
-            scrollTime="08:00:00"
+            scrollTime={initialScrollTime}
             dayHeaderFormat={{ weekday: 'short', day: 'numeric', month: 'numeric' }}
             slotLabelFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
             eventTimeFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}

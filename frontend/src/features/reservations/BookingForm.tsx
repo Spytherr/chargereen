@@ -48,6 +48,7 @@ interface BookingFormProps {
   onSelectCharger: (id: string) => void
   preselectedStartAt: string | null
   preselectedDurationHours: number | null
+  preselectedChargerId: string | null
   sessionRejected: boolean
   onBookingCreated?: (reservation: ReservationResponse) => void
 }
@@ -83,6 +84,7 @@ export function BookingForm({
   onSelectCharger,
   preselectedStartAt,
   preselectedDurationHours,
+  preselectedChargerId,
   sessionRejected,
   onBookingCreated,
 }: BookingFormProps) {
@@ -186,6 +188,14 @@ export function BookingForm({
 
   const serverError = createReservation.error
   const isConflict = serverError instanceof ApiError && serverError.status === 409
+  const preselectedCharger = preselectedChargerId
+    ? chargers.find((c) => c.id === preselectedChargerId) ?? null
+    : null
+  const isVerifiedChargerPrefill = Boolean(
+    initial.isPreselected &&
+      preselectedChargerId &&
+      selectedChargerId === preselectedChargerId,
+  )
 
   return (
     <Card>
@@ -197,16 +207,30 @@ export function BookingForm({
       </CardHeader>
 
       <CardContent>
-        {initial.isPreselected && (
+        {initial.isPreselected && !lastCreated && (
           <div
             role="status"
             className="mb-5 flex items-start gap-2.5 rounded-xl border border-emerald-border bg-emerald-soft/70 px-3.5 py-2.5 text-xs leading-relaxed text-emerald-ink"
           >
             <Sparkles className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <p>
-              Pre-filled from your <strong>Smart Charging</strong> recommendation. Verify charger
-              availability on the calendar before confirming.
-            </p>
+            {isVerifiedChargerPrefill ? (
+              <p>
+                Pre-filled from <strong>Smart Charging</strong>
+                {preselectedCharger ? (
+                  <>
+                    {' '}
+                    for <strong>{preselectedCharger.name}</strong>
+                  </>
+                ) : null}
+                {' '}— this slot was available when checked. Final availability is confirmed on
+                submit.
+              </p>
+            ) : (
+              <p>
+                Pre-filled from <strong>Smart Charging</strong> (UK grid optimum). Check the
+                calendar to make sure this charger is free before confirming.
+              </p>
+            )}
           </div>
         )}
 
