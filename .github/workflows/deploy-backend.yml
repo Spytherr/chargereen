@@ -33,6 +33,7 @@ jobs:
   migrate:
     needs: test
     runs-on: ubuntu-latest
+    environment: chargereen
     defaults:
       run:
         working-directory: backend
@@ -64,6 +65,7 @@ jobs:
   publish:
     needs: [test, migrate]
     runs-on: ubuntu-latest
+    environment: chargereen
     steps:
       - uses: actions/checkout@v4
       - name: Check Docker Hub secrets
