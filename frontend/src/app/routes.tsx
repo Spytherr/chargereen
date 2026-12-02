@@ -17,9 +17,9 @@ const ReservationsPage = lazy(() =>
 function RouteFallback() {
   return (
     <div aria-busy="true" aria-live="polite" className="space-y-6 pt-2">
-      <div className="mx-auto flex max-w-md flex-col items-center gap-2">
-        <Skeleton className="h-8 w-52" />
-        <Skeleton className="h-4 w-80" />
+      <div className="mx-auto flex w-full max-w-md flex-col items-center gap-2">
+        <Skeleton className="h-8 w-52 max-w-full" />
+        <Skeleton className="h-4 w-80 max-w-full" />
       </div>
       <div className="grid gap-4 md:grid-cols-3">
         {[0, 1, 2].map((index) => (

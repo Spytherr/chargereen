@@ -163,7 +163,7 @@ describe('Dashboard — UK Energy Mix', () => {
     expect(summary.querySelectorAll('[data-highlighted-fuel]')).toHaveLength(0)
   })
 
-  it('uses docked readouts instead of floating tooltips on mobile/touch charts and supports tap-to-toggle fuel highlighting', async () => {
+  it('disables chart interactions and tooltips on mobile/touch viewports while keeping tap-to-toggle fuel pills', async () => {
     const matchMediaMock = vi.fn().mockImplementation((query: string) => ({
       matches: query.includes('max-width: 767px') || query.includes('pointer: coarse'),
       media: query,
@@ -177,13 +177,11 @@ describe('Dashboard — UK Energy Mix', () => {
       renderApp(['/'])
 
       const summary = await screen.findByRole('region', { name: /three-day clean energy summary/i })
+      expect(await screen.findByText('81.0%')).toBeInTheDocument()
 
-      // Docked readouts appear on compact/touch charts instead of floating Recharts tooltip wrappers.
-      expect(
-        screen.getByText(/tap a bar to inspect a day, or tap a fuel row below to highlight it\./i),
-      ).toBeInTheDocument()
-      expect(await screen.findByText(/tap chart to inspect/i)).toBeInTheDocument()
+      // Both charts are non-interactive on mobile/touch with no floating tooltips or extra readout bars.
       expect(document.querySelector('.recharts-tooltip-wrapper')).not.toBeInTheDocument()
+      expect(document.querySelectorAll('figure > div.pointer-events-none')).toHaveLength(2)
 
       // Clicking/tapping a fuel pill toggles cross-highlighting on and off cleanly.
       const windPills = within(summary).getAllByRole('button', { name: /wind/i })

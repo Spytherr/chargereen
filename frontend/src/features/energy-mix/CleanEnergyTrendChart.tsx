@@ -1,12 +1,10 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import { RotateCcw } from 'lucide-react'
 import { DateTime } from 'luxon'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import {
   CartesianGrid,
   Line,
   LineChart,
-  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -27,6 +25,7 @@ import {
   type EnergyForecastSlot,
   getErrorMessage,
 } from '../../lib/api'
+import { cn } from '../../lib/cn'
 import { getTopCleanSources } from '../../lib/fuels'
 import {
   formatPercent,
@@ -94,15 +93,6 @@ function buildTimeline(
   return { points, midnightMarks }
 }
 
-function parseTooltipIndex(index: unknown): number | null {
-  if (typeof index === 'number' && Number.isInteger(index) && index >= 0) return index
-  if (typeof index === 'string' && index.trim() !== '') {
-    const parsed = Number(index)
-    if (Number.isInteger(parsed) && parsed >= 0) return parsed
-  }
-  return null
-}
-
 function TrendTooltip({
   active,
   payload,
@@ -164,7 +154,6 @@ export function CleanEnergyTrendChart({
   const { data, isPending, isError, error, refetch } = query ?? internalQuery
   const isMobileViewport = useIsMobileViewport()
   const isCompactChart = useIsCompactChart()
-  const [selectedFrom, setSelectedFrom] = useState<string | null>(null)
 
   const timeline = useMemo(
     () => (data ? buildTimeline(data.from, data.to, data.slots) : null),
@@ -194,7 +183,7 @@ export function CleanEnergyTrendChart({
   if (isPending) {
     return (
       <Card className="p-6">
-        <Skeleton className="h-6 w-64" />
+        <Skeleton className="h-6 w-64 max-w-full" />
         <Skeleton className="mt-4 h-64 w-full rounded-xl" />
       </Card>
     )
@@ -221,16 +210,6 @@ export function CleanEnergyTrendChart({
     (best, slot) => (!best || slot.cleanEnergyPercentage > best.cleanEnergyPercentage ? slot : best),
     null,
   )
-  const peakPoint = peakSlot
-    ? points.find((point) => point.from === peakSlot.from) ?? null
-    : null
-  const selectedPoint = selectedFrom
-    ? points.find((point) => point.from === selectedFrom) ?? null
-    : null
-  const dockedPoint = selectedPoint ?? peakPoint
-  const dockedTopClean = dockedPoint?.slot
-    ? getTopCleanSources(dockedPoint.slot.generationMix, 3)
-    : []
 
   return (
     <Card>
@@ -256,84 +235,16 @@ export function CleanEnergyTrendChart({
           </p>
         ) : (
           <>
-            {isCompactChart && dockedPoint && (
-              <div
-                aria-live="polite"
-                className="rounded-xl border border-border bg-canvas/75 px-3.5 py-2.5 text-xs"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-semibold tracking-wide text-emerald-ink uppercase">
-                        {selectedPoint ? 'Selected interval' : 'Peak half-hour'}
-                      </span>
-                      {!selectedPoint && (
-                        <span className="text-ink-subtle">· Tap chart to inspect</span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 font-medium text-ink tabular-nums">
-                      {formatUkDateFromInstant(dockedPoint.from)},{' '}
-                      {formatUkTimeWithZone(dockedPoint.from)} →{' '}
-                      {formatUkTimeWithZone(dockedPoint.to)}
-                    </p>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    {dockedPoint.cleanEnergyPercentage !== null ? (
-                      <span className="rounded-lg bg-emerald-soft px-2 py-1 font-bold text-emerald-ink tabular-nums">
-                        {formatPercent(dockedPoint.cleanEnergyPercentage)}
-                      </span>
-                    ) : (
-                      <span className="rounded-lg bg-surface-subtle px-2 py-1 font-medium text-ink-subtle">
-                        No data
-                      </span>
-                    )}
-                    {selectedPoint && (
-                      <button
-                        type="button"
-                        onClick={() => setSelectedFrom(null)}
-                        aria-label="Reset to peak interval"
-                        title="Reset to peak interval"
-                        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-ink"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {dockedPoint.cleanEnergyPercentage === null ? (
-                  <p className="mt-1.5 text-ink-subtle">No forecast interval published.</p>
-                ) : (
-                  dockedTopClean.length > 0 && (
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      {dockedTopClean.map(({ meta, value }) => (
-                        <span
-                          key={meta.key}
-                          className="inline-flex items-center gap-1.5 rounded-md bg-surface px-2 py-0.5 text-ink-muted tabular-nums"
-                        >
-                          <span
-                            className="h-2 w-2 rounded-full"
-                            style={{ backgroundColor: meta.color }}
-                            aria-hidden="true"
-                          />
-                          {meta.label}{' '}
-                          <strong className="font-semibold text-ink">
-                            {formatPercent(value)}
-                          </strong>
-                        </span>
-                      ))}
-                    </div>
-                  )
-                )}
-              </div>
-            )}
-
             <figure
               aria-label="Line chart of UK clean energy percentage in 30-minute intervals across three days."
               className="m-0"
             >
-              <div className="h-56 w-full sm:h-64">
+              <div
+                className={cn(
+                  'h-56 w-full sm:h-64',
+                  isCompactChart && 'pointer-events-none select-none',
+                )}
+              >
                 <ResponsiveContainer
                   width="100%"
                   height="100%"
@@ -345,21 +256,6 @@ export function CleanEnergyTrendChart({
                     data={points}
                     accessibilityLayer={!isCompactChart}
                     margin={{ top: 10, right: 12, left: -12, bottom: 4 }}
-                    onClick={(state) => {
-                      if (!isCompactChart) return
-                      const label = state?.activeLabel
-                      if (typeof label === 'string') {
-                        setSelectedFrom((prev) => (prev === label ? null : label))
-                        return
-                      }
-                      const idx = parseTooltipIndex(state?.activeTooltipIndex)
-                      const tappedPoint = idx !== null ? points[idx] : undefined
-                      if (tappedPoint) {
-                        setSelectedFrom((prev) =>
-                          prev === tappedPoint.from ? null : tappedPoint.from,
-                        )
-                      }
-                    }}
                   >
                     <CartesianGrid
                       strokeDasharray="3 3"
@@ -412,13 +308,6 @@ export function CleanEnergyTrendChart({
                         }
                       />
                     ))}
-                    {isCompactChart && selectedPoint && (
-                      <ReferenceLine
-                        x={selectedPoint.from}
-                        stroke="var(--color-emerald-brand)"
-                        strokeWidth={1.5}
-                      />
-                    )}
                     <Line
                       type="monotone"
                       dataKey="cleanEnergyPercentage"
@@ -434,24 +323,12 @@ export function CleanEnergyTrendChart({
                       connectNulls={false}
                       isAnimationActive={false}
                     />
-                    {isCompactChart &&
-                      selectedPoint &&
-                      selectedPoint.cleanEnergyPercentage !== null && (
-                        <ReferenceDot
-                          x={selectedPoint.from}
-                          y={selectedPoint.cleanEnergyPercentage}
-                          r={5}
-                          fill="var(--color-emerald-brand)"
-                          stroke="var(--color-surface)"
-                          strokeWidth={2}
-                        />
-                      )}
                   </LineChart>
                 </ResponsiveContainer>
               </div>
             </figure>
 
-            {!isCompactChart && peakSlot && (
+            {peakSlot && (
               <p className="text-xs text-ink-muted tabular-nums">
                 Peak half-hour:{' '}
                 <strong className="font-semibold text-ink">

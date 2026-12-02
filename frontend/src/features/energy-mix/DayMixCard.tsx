@@ -204,7 +204,7 @@ export function DayMixCard({
                         }}
                         onBlur={() => onHoverFuel?.(null)}
                         className={cn(
-                          'inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium text-ink tabular-nums transition-all duration-200',
+                          'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-medium text-ink tabular-nums transition-all duration-200',
                           isHighlighted
                             ? 'bg-surface-subtle'
                             : 'border-border/80 bg-canvas/70 hover:border-border-strong',

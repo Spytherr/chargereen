@@ -69,7 +69,7 @@ export function DashboardPage() {
             ))}
           </div>
           <Card className="p-6">
-            <Skeleton className="h-6 w-56" />
+            <Skeleton className="h-6 w-56 max-w-full" />
             <Skeleton className="mt-4 h-72 w-full rounded-xl" />
           </Card>
         </div>

@@ -36,7 +36,7 @@ export function SmartChargingPage() {
         </p>
       </section>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[380px_1fr]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[380px_1fr]">
         <Card>
           <CardHeader className="border-b border-border/70">
             <CardTitle>Charging options</CardTitle>

@@ -114,7 +114,7 @@ export function ReservationsPage() {
         </AlertBanner>
       )}
 
-      <div className="grid items-start gap-6 lg:grid-cols-[440px_1fr]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[440px_1fr]">
         <BookingForm
           key={prefillKey}
           chargers={chargers}

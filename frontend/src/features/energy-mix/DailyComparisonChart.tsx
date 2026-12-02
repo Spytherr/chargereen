@@ -1,20 +1,17 @@
-import { X } from 'lucide-react'
 import {
   createContext,
   memo,
-  useCallback,
   useContext,
   useEffect,
   useMemo,
   useRef,
-  useState,
   type PointerEvent,
 } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui'
 import type { DailyEnergyMix } from '../../lib/api'
 import { cn } from '../../lib/cn'
-import { getFuelMeta, getTopCleanSources } from '../../lib/fuels'
+import { getFuelMeta } from '../../lib/fuels'
 import {
   formatPercent,
   formatUkCalendarDate,
@@ -34,15 +31,6 @@ function extractFuelFromTarget(target: EventTarget | null): string | null {
     if (token.startsWith(FUEL_BAR_CLASS_PREFIX)) {
       return token.slice(FUEL_BAR_CLASS_PREFIX.length)
     }
-  }
-  return null
-}
-
-function parseTooltipIndex(index: unknown): number | null {
-  if (typeof index === 'number' && Number.isInteger(index) && index >= 0) return index
-  if (typeof index === 'string' && index.trim() !== '') {
-    const parsed = Number(index)
-    if (Number.isInteger(parsed) && parsed >= 0) return parsed
   }
   return null
 }
@@ -145,7 +133,6 @@ interface StackedMixBarChartProps {
   yAxisMax: number
   isMobileViewport: boolean
   isCompactChart: boolean
-  onSelectDayIndex?: (index: number) => void
 }
 
 /**
@@ -159,7 +146,6 @@ const StackedMixBarChart = memo(function StackedMixBarChart({
   yAxisMax,
   isMobileViewport,
   isCompactChart,
-  onSelectDayIndex,
 }: StackedMixBarChartProps) {
   return (
     <ResponsiveContainer
@@ -174,13 +160,6 @@ const StackedMixBarChart = memo(function StackedMixBarChart({
         accessibilityLayer={!isCompactChart}
         margin={{ top: 8, right: 12, left: -12, bottom: 4 }}
         barCategoryGap={isMobileViewport ? '22%' : '26%'}
-        onClick={(state) => {
-          if (!isCompactChart || !onSelectDayIndex) return
-          const index = parseTooltipIndex(state?.activeTooltipIndex)
-          if (index !== null && index < chartData.length) {
-            onSelectDayIndex(index)
-          }
-        }}
       >
         <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
         <XAxis
@@ -241,7 +220,6 @@ export function DailyComparisonChart({
   const chartContainerRef = useRef<HTMLDivElement>(null)
   const isMobileViewport = useIsMobileViewport()
   const isCompactChart = useIsCompactChart()
-  const [selectedDayIndex, setSelectedDayIndex] = useState<number | null>(null)
 
   const chartData = useMemo<ChartRow[]>(
     () =>
@@ -304,10 +282,6 @@ export function DailyComparisonChart({
     })
   }, [activeFuel, chartData, orderedFuelKeys])
 
-  const handleSelectDayIndex = useCallback((index: number) => {
-    setSelectedDayIndex((prev) => (prev === index ? null : index))
-  }, [])
-
   function handleChartPointerMove(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerType === 'touch' || isCompactChart) return
     const nextFuel = extractFuelFromTarget(event.target)
@@ -323,14 +297,6 @@ export function DailyComparisonChart({
     }
   }
 
-  const activeSelectedRow =
-    isCompactChart && selectedDayIndex !== null ? chartData[selectedDayIndex] ?? null : null
-  const activeSelectedTopClean = useMemo(
-    () => (activeSelectedRow?.day.generationMix ? getTopCleanSources(activeSelectedRow.day.generationMix, 3) : []),
-    [activeSelectedRow],
-  )
-  const activeFuelMeta = activeFuel ? getFuelMeta(activeFuel) : null
-
   return (
     <Card>
       <CardHeader className="border-b border-border/70">
@@ -342,93 +308,6 @@ export function DailyComparisonChart({
       </CardHeader>
 
       <CardContent className="space-y-5 sm:space-y-6">
-        {isCompactChart && (
-          <div
-            aria-live="polite"
-            className="rounded-xl border border-border bg-canvas/75 px-3.5 py-2.5 text-xs"
-          >
-            {activeSelectedRow ? (
-              <div className="space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-bold text-ink">{activeSelectedRow.label}</p>
-                    <p className="text-ink-subtle tabular-nums">
-                      {activeSelectedRow.fullDate} · {activeSelectedRow.day.availableSlots}/
-                      {activeSelectedRow.day.expectedSlots} slots
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <span className="rounded-lg bg-emerald-soft px-2 py-1 font-bold text-emerald-ink tabular-nums">
-                      {formatPercent(activeSelectedRow.day.cleanEnergyPercentage)} clean
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDayIndex(null)}
-                      aria-label="Clear selected day"
-                      className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-ink-muted hover:text-ink"
-                    >
-                      <X className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-
-                {activeSelectedRow.day.status === 'unavailable' ||
-                !activeSelectedRow.day.generationMix ? (
-                  <p className="text-ink-subtle">No generation forecast data available.</p>
-                ) : (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {activeFuelMeta && (
-                      <span className="inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-surface px-2 py-0.5 font-semibold text-ink tabular-nums">
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: activeFuelMeta.color }}
-                          aria-hidden="true"
-                        />
-                        {activeFuelMeta.label}:{' '}
-                        {formatPercent(activeSelectedRow.day.generationMix[activeFuelMeta.key])}
-                      </span>
-                    )}
-                    {activeSelectedTopClean
-                      .filter(({ meta }) => meta.key !== activeFuelMeta?.key)
-                      .map(({ meta, value }) => (
-                        <span
-                          key={meta.key}
-                          className="inline-flex items-center gap-1.5 rounded-md bg-surface px-2 py-0.5 text-ink-muted tabular-nums"
-                        >
-                          <span
-                            className="h-2 w-2 rounded-full"
-                            style={{ backgroundColor: meta.color }}
-                            aria-hidden="true"
-                          />
-                          {meta.label} <strong className="font-semibold text-ink">{formatPercent(value)}</strong>
-                        </span>
-                      ))}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center justify-between gap-2 text-ink-subtle">
-                <span>Tap a bar to inspect a day, or tap a fuel row below to highlight it.</span>
-                {activeFuelMeta && (
-                  <button
-                    type="button"
-                    onClick={() => onToggleFuel?.(activeFuelMeta.key)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-2 py-1 font-semibold text-ink"
-                  >
-                    <span
-                      className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: activeFuelMeta.color }}
-                      aria-hidden="true"
-                    />
-                    {activeFuelMeta.label}
-                    <X className="h-3 w-3 text-ink-subtle" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
         <figure
           aria-label="Stacked bar chart comparing the average UK electricity generation mix across today, tomorrow, and the day after tomorrow. Detailed numeric values are provided in the table below."
           className="m-0"
@@ -437,7 +316,10 @@ export function DailyComparisonChart({
             ref={chartContainerRef}
             onPointerMove={handleChartPointerMove}
             onPointerLeave={handleChartPointerLeave}
-            className="daily-mix-chart h-64 w-full sm:h-80"
+            className={cn(
+              'daily-mix-chart h-64 w-full sm:h-80',
+              isCompactChart && 'pointer-events-none select-none',
+            )}
           >
             <ActiveFuelContext.Provider value={activeFuel}>
               <StackedMixBarChart
@@ -447,7 +329,6 @@ export function DailyComparisonChart({
                 yAxisMax={yAxisMax}
                 isMobileViewport={isMobileViewport}
                 isCompactChart={isCompactChart}
-                onSelectDayIndex={handleSelectDayIndex}
               />
             </ActiveFuelContext.Provider>
           </div>
@@ -466,24 +347,18 @@ export function DailyComparisonChart({
                 >
                   Energy source
                 </th>
-                {days.map((day, index) => {
-                  const isSelectedDay = isCompactChart && selectedDayIndex === index
-                  return (
-                    <th
-                      scope="col"
-                      key={day.date}
-                      className={cn(
-                        'px-3 py-3 text-right whitespace-nowrap sm:px-4',
-                        isSelectedDay && 'bg-emerald-soft/65',
-                      )}
-                    >
-                      <span className="block text-ink">{getRelativeDayLabel(index)}</span>
-                      <span className="font-normal text-ink-subtle">
-                        {formatUkShortCalendarDate(day.date)}
-                      </span>
-                    </th>
-                  )
-                })}
+                {days.map((day, index) => (
+                  <th
+                    scope="col"
+                    key={day.date}
+                    className="px-3 py-3 text-right whitespace-nowrap sm:px-4"
+                  >
+                    <span className="block text-ink">{getRelativeDayLabel(index)}</span>
+                    <span className="font-normal text-ink-subtle">
+                      {formatUkShortCalendarDate(day.date)}
+                    </span>
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-border/70">
@@ -491,6 +366,7 @@ export function DailyComparisonChart({
                 const meta = getFuelMeta(key)
                 const isHighlighted = activeFuel === key
                 const isDimmed = activeFuel !== null && !isHighlighted
+                const cellBgClass = isHighlighted ? 'bg-surface-subtle' : 'bg-surface'
                 return (
                   <tr
                     key={key}
@@ -502,16 +378,15 @@ export function DailyComparisonChart({
                     }}
                     onClick={() => onToggleFuel?.(key)}
                     className={cn(
-                      'cursor-pointer transition-all duration-200',
-                      isHighlighted ? 'bg-surface-subtle' : 'bg-surface hover:bg-canvas/50',
+                      'cursor-pointer transition-opacity duration-200',
                       isDimmed && 'opacity-45',
                     )}
                   >
                     <th
                       scope="row"
                       className={cn(
-                        'sticky left-0 z-10 px-3 py-2.5 font-medium text-ink whitespace-nowrap sm:px-4',
-                        isHighlighted ? 'bg-surface-subtle' : 'bg-surface',
+                        'sticky left-0 z-10 px-3 py-2.5 font-medium text-ink whitespace-nowrap transition-colors duration-200 sm:px-4',
+                        cellBgClass,
                       )}
                     >
                       <button
@@ -541,16 +416,15 @@ export function DailyComparisonChart({
                         )}
                       </button>
                     </th>
-                    {days.map((day, index) => {
+                    {days.map((day) => {
                       const share = day.generationMix?.[key] ?? null
-                      const isSelectedDay = isCompactChart && selectedDayIndex === index
                       return (
                         <td
                           key={day.date}
                           className={cn(
-                            'px-3 py-2.5 text-right font-medium whitespace-nowrap tabular-nums sm:px-4',
+                            'px-3 py-2.5 text-right font-medium whitespace-nowrap tabular-nums transition-colors duration-200 sm:px-4',
+                            cellBgClass,
                             isHighlighted ? 'font-semibold text-ink' : 'text-ink-muted',
-                            isSelectedDay && 'bg-emerald-soft/35',
                           )}
                         >
                           {formatPercent(share)}
