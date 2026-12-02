@@ -5,7 +5,7 @@ export function HomePage() {
       className="flex flex-1 flex-col items-center justify-center py-12 text-center sm:py-20"
     >
       <div className="mx-auto flex w-full max-w-3xl flex-col items-center">
-        <h1 className="group cursor-default font-[var(--font-display)] text-5xl font-extrabold tracking-tight sm:text-7xl lg:text-8xl">
+        <h1 className="group cursor-default font-display text-5xl font-extrabold tracking-tight sm:text-7xl lg:text-8xl">
           <span className="sr-only">Chargereen</span>
           <span aria-hidden="true">
             <span className="text-ink transition-[color,text-shadow] duration-200 group-hover:[text-shadow:0_0_18px_rgba(27,125,90,0.28)] dark:group-hover:text-white dark:group-hover:[text-shadow:0_0_22px_rgba(248,250,252,0.4)]">

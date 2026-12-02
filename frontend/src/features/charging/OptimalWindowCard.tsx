@@ -98,8 +98,11 @@ export function OptimalWindowCard({
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-soft text-amber-ink">
             <AlertTriangle className="h-5 w-5" aria-hidden="true" />
           </div>
-          <div className="space-y-2">
-            <Badge variant="amber">
+          <div className="min-w-0 flex-1 space-y-2">
+            <Badge
+              variant="amber"
+              className="rounded-xl py-1 leading-snug whitespace-normal sm:rounded-full sm:py-0.5 sm:whitespace-nowrap"
+            >
               {selectedChargerName
                 ? 'Charger fully booked in forecast range'
                 : 'All chargers booked in forecast range'}
@@ -139,8 +142,13 @@ export function OptimalWindowCard({
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-soft text-amber-ink">
             <AlertTriangle className="h-5 w-5" aria-hidden="true" />
           </div>
-          <div className="space-y-2">
-            <Badge variant="amber">Insufficient continuous forecast</Badge>
+          <div className="min-w-0 flex-1 space-y-2">
+            <Badge
+              variant="amber"
+              className="rounded-xl py-1 leading-snug whitespace-normal sm:rounded-full sm:py-0.5 sm:whitespace-nowrap"
+            >
+              Insufficient continuous forecast
+            </Badge>
             <h2 className="text-xl font-bold text-ink">
               No continuous {hours}-hour window available
             </h2>
@@ -202,11 +210,16 @@ export function OptimalWindowCard({
       className="rounded-2xl border border-emerald-brand/65 bg-surface p-6 shadow-[0_1px_3px_rgba(15,23,42,0.05)] ring-1 ring-emerald-brand/25 sm:p-8 dark:shadow-[0_1px_0_rgba(255,255,255,0.03),0_10px_28px_rgba(0,0,0,0.45)]"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="emerald">
-          <Leaf className="h-3.5 w-3.5" aria-hidden="true" />
-          {isAvailabilityChecked
-            ? `Cleanest free ${data.durationHours}h window · ${resolvedChargerLabel}`
-            : `Cleanest ${data.durationHours}-hour window`}
+        <Badge
+          variant="emerald"
+          className="rounded-xl py-1 leading-snug whitespace-normal sm:rounded-full sm:py-0.5 sm:whitespace-nowrap"
+        >
+          <Leaf className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            {isAvailabilityChecked
+              ? `Cleanest free ${data.durationHours}h window · ${resolvedChargerLabel}`
+              : `Cleanest ${data.durationHours}-hour window`}
+          </span>
         </Badge>
         {isOvernight && (
           <Badge variant="default">
@@ -227,7 +240,7 @@ export function OptimalWindowCard({
           <p className="text-xs font-semibold tracking-wider text-ink-subtle uppercase">
             Average clean energy share
           </p>
-          <p className="mt-1 font-[var(--font-display)] text-5xl font-extrabold tracking-tight text-ink tabular-nums sm:text-6xl">
+          <p className="mt-1 font-display text-5xl font-extrabold tracking-tight text-ink tabular-nums sm:text-6xl">
             {formatPercent(data.cleanEnergyPercentage)}
           </p>
         </div>

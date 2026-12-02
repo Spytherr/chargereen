@@ -14,6 +14,10 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = ResizeObserverStub
 }
 
+if (typeof window !== 'undefined') {
+  window.scrollTo = () => {}
+}
+
 const originalConsoleWarn = console.warn
 console.warn = (...args: unknown[]) => {
   if (

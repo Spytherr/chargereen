@@ -1,7 +1,8 @@
-import { screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
+import { RouteErrorBoundary } from './components/RouteErrorBoundary'
 import { API_BASE_URL, type DailyEnergyResponse, type OptimalChargingResponse } from './lib/api'
 import { crossesUkMidnight, formatUkTimeWithZone } from './lib/ukTime'
 import { renderApp } from './test/renderApp'
@@ -19,7 +20,11 @@ describe('Home — Landing Page', () => {
     const primaryNav = screen.getByRole('navigation', { name: /primary navigation/i })
     await user.click(within(primaryNav).getByRole('link', { name: /dashboard/i }))
 
-    const summary = await screen.findByRole('region', { name: /three-day clean energy summary/i })
+    const summary = await screen.findByRole(
+      'region',
+      { name: /three-day clean energy summary/i },
+      { timeout: 5000 },
+    )
     expect(within(summary).getByText('78.4%')).toBeInTheDocument()
   })
 })
@@ -156,6 +161,42 @@ describe('Dashboard — UK Energy Mix', () => {
     // Unhover restores default unhighlighted progress bars.
     await user.unhover(gasRow)
     expect(summary.querySelectorAll('[data-highlighted-fuel]')).toHaveLength(0)
+  })
+
+  it('uses docked readouts instead of floating tooltips on mobile/touch charts and supports tap-to-toggle fuel highlighting', async () => {
+    const matchMediaMock = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('max-width: 767px') || query.includes('pointer: coarse'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    vi.stubGlobal('matchMedia', matchMediaMock)
+
+    try {
+      const user = userEvent.setup()
+      renderApp(['/'])
+
+      const summary = await screen.findByRole('region', { name: /three-day clean energy summary/i })
+
+      // Docked readouts appear on compact/touch charts instead of floating Recharts tooltip wrappers.
+      expect(
+        screen.getByText(/tap a bar to inspect a day, or tap a fuel row below to highlight it\./i),
+      ).toBeInTheDocument()
+      expect(await screen.findByText(/tap chart to inspect/i)).toBeInTheDocument()
+      expect(document.querySelector('.recharts-tooltip-wrapper')).not.toBeInTheDocument()
+
+      // Clicking/tapping a fuel pill toggles cross-highlighting on and off cleanly.
+      const windPills = within(summary).getAllByRole('button', { name: /wind/i })
+      await user.click(windPills[0])
+      expect(windPills[0]).toHaveAttribute('aria-pressed', 'true')
+      expect(summary.querySelectorAll('[data-highlighted-fuel="wind"]')).toHaveLength(3)
+
+      await user.click(windPills[0])
+      expect(windPills[0]).toHaveAttribute('aria-pressed', 'false')
+      expect(summary.querySelectorAll('[data-highlighted-fuel]')).toHaveLength(0)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
 
@@ -437,6 +478,30 @@ describe('Theme switching', () => {
       expect(window.localStorage.getItem('chargereen.theme')).toBe('dark')
     } finally {
       vi.unstubAllGlobals()
+    }
+  })
+})
+
+describe('RouteErrorBoundary', () => {
+  it('renders a chunk-load recovery banner when a lazy route fails to load', () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    function BrokenRoute(): never {
+      throw new Error('Failed to fetch dynamically imported module: DashboardPage.js')
+    }
+
+    try {
+      render(
+        <RouteErrorBoundary resetKey="/dashboard">
+          <BrokenRoute />
+        </RouteErrorBoundary>,
+      )
+
+      const alert = screen.getByRole('alert')
+      expect(within(alert).getByText('This view could not be loaded')).toBeInTheDocument()
+      expect(within(alert).getByRole('button', { name: /reload page/i })).toBeInTheDocument()
+      expect(within(alert).getByRole('button', { name: /try again/i })).toBeInTheDocument()
+    } finally {
+      consoleErrorSpy.mockRestore()
     }
   })
 })

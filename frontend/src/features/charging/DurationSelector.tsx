@@ -41,7 +41,7 @@ export function DurationSelector({
           >
             <span
               className={cn(
-                'font-[var(--font-display)] font-extrabold leading-tight tabular-nums',
+                'font-display font-extrabold leading-tight tabular-nums',
                 showSlots ? 'text-lg' : 'text-sm',
               )}
             >

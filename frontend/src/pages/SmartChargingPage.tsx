@@ -64,7 +64,7 @@ export function SmartChargingPage() {
                   id="smart-charger-select"
                   value={effectiveMode}
                   onChange={(e) => setAvailabilityMode(e.target.value)}
-                  className="min-h-11 w-full rounded-xl border border-border-strong bg-canvas px-3 py-2 text-sm font-medium text-ink focus:border-emerald-brand"
+                  className="min-h-11 w-full rounded-xl border border-border-strong bg-canvas px-3 py-2 text-base font-medium text-ink focus:border-emerald-brand sm:text-sm"
                 >
                   <option value={SMART_AVAILABILITY_ANY}>Any free charger (recommended)</option>
                   {chargers.map((charger) => (

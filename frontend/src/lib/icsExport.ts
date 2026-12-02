@@ -90,7 +90,7 @@ function triggerIcsDownload(content: string, filename: string) {
   document.body.appendChild(link)
   link.click()
   document.body.removeChild(link)
-  URL.revokeObjectURL(url)
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export function downloadReservationIcs(reservation: ReservationResponse, location?: string) {

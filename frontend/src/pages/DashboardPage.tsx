@@ -14,8 +14,20 @@ import { formatUkUpdatedAt } from '../lib/ukTime'
 export function DashboardPage() {
   const { data, isPending, isError, error, refetch } = useDailyEnergy()
   const forecastQuery = useEnergyForecast()
-  const [activeFuel, setActiveFuel] = useState<string | null>(null)
+  const [hoveredFuel, setHoveredFuel] = useState<string | null>(null)
+  const [pinnedFuel, setPinnedFuel] = useState<string | null>(null)
+  const activeFuel = hoveredFuel ?? pinnedFuel
   const summary = useMemo(() => (data ? summarizeDailyComparison(data.days) : null), [data])
+
+  function handleToggleFuel(fuelKey: string) {
+    setPinnedFuel((prev) => {
+      const next = prev === fuelKey ? null : fuelKey
+      if (next === null) {
+        setHoveredFuel(null)
+      }
+      return next
+    })
+  }
 
   return (
     <div className="space-y-6 sm:space-y-7">
@@ -113,7 +125,8 @@ export function DashboardPage() {
                 index={index}
                 summary={summary}
                 activeFuel={activeFuel}
-                onHoverFuel={setActiveFuel}
+                onHoverFuel={setHoveredFuel}
+                onToggleFuel={handleToggleFuel}
               />
             ))}
           </section>
@@ -122,7 +135,8 @@ export function DashboardPage() {
             days={data.days}
             orderedFuelKeys={summary.orderedFuelKeys}
             activeFuel={activeFuel}
-            onHoverFuel={setActiveFuel}
+            onHoverFuel={setHoveredFuel}
+            onToggleFuel={handleToggleFuel}
           />
           <CleanEnergyTrendChart query={forecastQuery} />
         </div>

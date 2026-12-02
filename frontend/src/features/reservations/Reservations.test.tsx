@@ -439,6 +439,19 @@ describe('Reservations — booking, calendar, conflicts, cancellation, and sessi
     expect(within(list).getAllByRole('listitem')).toHaveLength(1)
     expect(occupancyFetches).toBeGreaterThanOrEqual(fetchesBefore)
   })
+
+  it('hides the Smart Charging prefill availability notice after the user edits the booking time', async () => {
+    renderApp([
+      `/reservations?startAt=2027-11-27T23:30:00Z&durationHours=3&chargerId=${LONDON.id}`,
+    ])
+
+    expect(await screen.findByText(/this slot was available when checked/i)).toBeInTheDocument()
+
+    const timeInput = screen.getByLabelText(/start time \(uk, 24h\)/i)
+    fireEvent.change(timeInput, { target: { value: '15:00' } })
+
+    expect(screen.queryByText(/this slot was available when checked/i)).not.toBeInTheDocument()
+  })
 })
 
 describe('ICS calendar export', () => {

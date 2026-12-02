@@ -23,7 +23,11 @@
           const dark =
             saved === 'dark' ||
             (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-          if (dark) document.documentElement.classList.add('dark')
+          if (dark) {
+            document.documentElement.classList.add('dark')
+            const meta = document.querySelector('meta[name="theme-color"]')
+            if (meta) meta.setAttribute('content', '#020304')
+          }
         } catch {
           // Ignore storage/matchMedia errors before hydration.
         }

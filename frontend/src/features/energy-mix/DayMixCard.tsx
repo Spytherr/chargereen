@@ -17,6 +17,7 @@ interface DayMixCardProps {
   summary: DailyComparisonSummary
   activeFuel?: string | null
   onHoverFuel?: (fuelKey: string | null) => void
+  onToggleFuel?: (fuelKey: string) => void
 }
 
 export function DayMixCard({
@@ -25,6 +26,7 @@ export function DayMixCard({
   summary,
   activeFuel = null,
   onHoverFuel,
+  onToggleFuel,
 }: DayMixCardProps) {
   const isCleanestComplete = summary.cleanestCompleteDate === day.date
   const isPartialLeader = summary.isPartialLeader && summary.cleanestAvailableDate === day.date
@@ -49,6 +51,7 @@ export function DayMixCard({
 
   return (
     <Card
+      role="article"
       aria-label={`${getRelativeDayLabel(index)} (${formatUkCalendarDate(day.date)}) energy mix`}
       className={cn(
         'relative flex flex-col justify-between p-5 transition-shadow sm:p-6',
@@ -115,7 +118,7 @@ export function DayMixCard({
           </div>
           <p
             className={cn(
-              'mt-1 font-[var(--font-display)] text-4xl font-extrabold tracking-tight tabular-nums transition-opacity duration-250 ease-out',
+              'mt-1 font-display text-4xl font-extrabold tracking-tight tabular-nums transition-opacity duration-250 ease-out',
               isUnavailable ? 'text-ink-subtle' : 'text-ink',
               activeFuel && !isUnavailable && 'opacity-70',
             )}
@@ -182,12 +185,26 @@ export function DayMixCard({
                     <li key={meta.key}>
                       <button
                         type="button"
-                        onMouseEnter={() => onHoverFuel?.(meta.key)}
-                        onMouseLeave={() => onHoverFuel?.(null)}
-                        onFocus={() => onHoverFuel?.(meta.key)}
+                        aria-pressed={isHighlighted}
+                        onClick={() => onToggleFuel?.(meta.key)}
+                        onPointerEnter={(e) => {
+                          if (e.pointerType !== 'touch') onHoverFuel?.(meta.key)
+                        }}
+                        onPointerLeave={(e) => {
+                          if (e.pointerType !== 'touch') onHoverFuel?.(null)
+                        }}
+                        onFocus={(e) => {
+                          try {
+                            if (e.currentTarget.matches(':focus-visible')) {
+                              onHoverFuel?.(meta.key)
+                            }
+                          } catch {
+                            // Ignore environments without :focus-visible selector support.
+                          }
+                        }}
                         onBlur={() => onHoverFuel?.(null)}
                         className={cn(
-                          'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-medium text-ink tabular-nums transition-all duration-200',
+                          'inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium text-ink tabular-nums transition-all duration-200',
                           isHighlighted
                             ? 'bg-surface-subtle'
                             : 'border-border/80 bg-canvas/70 hover:border-border-strong',

@@ -21,6 +21,7 @@ import {
   type ReservationResponse,
 } from '../../lib/api'
 import { UK_TIME_ZONE } from '../../lib/ukTime'
+import { useIsMobileViewport } from '../../lib/useMediaQuery'
 import { useChargerOccupancy } from './useReservations'
 
 interface OccupancyCalendarProps {
@@ -31,14 +32,7 @@ interface OccupancyCalendarProps {
   ownReservations: ReservationResponse[]
   initialDate?: string
   initialScrollTime?: string
-  focusTarget?: { date: string; key: number } | null
-}
-
-function getInitialCalendarView(): 'timeGridWeek' | 'listWeek' {
-  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-    return window.matchMedia('(max-width: 767px)').matches ? 'listWeek' : 'timeGridWeek'
-  }
-  return 'timeGridWeek'
+  focusTarget?: { date: string; scrollTime?: string; key: number } | null
 }
 
 export function OccupancyCalendar({
@@ -52,8 +46,12 @@ export function OccupancyCalendar({
   focusTarget = null,
 }: OccupancyCalendarProps) {
   const calendarRef = useRef<FullCalendar | null>(null)
+  const isMobileViewport = useIsMobileViewport()
   const [visibleRange, setVisibleRange] = useState<{ from: string; to: string } | null>(null)
-  const [initialView] = useState(getInitialCalendarView)
+  const [initialView] = useState<'timeGridWeek' | 'listWeek'>(() =>
+    isMobileViewport ? 'listWeek' : 'timeGridWeek',
+  )
+  const [activeView, setActiveView] = useState<string>(initialView)
 
   const {
     data: occupied = [],
@@ -69,11 +67,27 @@ export function OccupancyCalendar({
   )
 
   useEffect(() => {
+    const api = calendarRef.current?.getApi()
+    if (!api) return
+    if (isMobileViewport && api.view.type === 'timeGridWeek') {
+      api.changeView('listWeek')
+    } else if (!isMobileViewport && api.view.type === 'timeGridDay') {
+      api.changeView('timeGridWeek')
+    }
+  }, [isMobileViewport])
+
+  useEffect(() => {
     if (!focusTarget) return
-    calendarRef.current?.getApi().gotoDate(focusTarget.date)
+    const api = calendarRef.current?.getApi()
+    if (!api) return
+    api.gotoDate(focusTarget.date)
+    if (focusTarget.scrollTime && typeof api.scrollToTime === 'function') {
+      api.scrollToTime(focusTarget.scrollTime)
+    }
   }, [focusTarget])
 
   const handleDatesSet = useCallback((arg: DatesSetArg) => {
+    setActiveView(arg.view.type)
     const startUtc = DateTime.fromISO(arg.startStr).toUTC().toISO({ suppressMilliseconds: true })
     const endUtc = DateTime.fromISO(arg.endStr).toUTC().toISO({ suppressMilliseconds: true })
     if (!startUtc || !endUtc) return
@@ -128,7 +142,7 @@ export function OccupancyCalendar({
                 aria-label="Filter calendar by charger"
                 value={selectedChargerId}
                 onChange={(e) => onSelectCharger(e.target.value)}
-                className="min-h-9 rounded-lg border border-border-strong bg-canvas px-3 py-1.5 text-xs font-semibold text-ink focus:border-emerald-brand"
+                className="min-h-11 rounded-lg border border-border-strong bg-canvas px-3 py-1.5 text-base font-semibold text-ink focus:border-emerald-brand sm:min-h-9 sm:text-xs"
               >
                 {chargers.map((charger) => (
                   <option key={charger.id} value={charger.id}>
@@ -198,11 +212,12 @@ export function OccupancyCalendar({
             headerToolbar={{
               left: 'prev,next today',
               center: 'title',
-              right: 'timeGridWeek,listWeek',
+              right: isMobileViewport ? 'listWeek,timeGridDay' : 'timeGridWeek,listWeek',
             }}
             buttonText={{
               today: 'Today',
               week: 'Week',
+              day: 'Day',
               list: 'List',
             }}
             allDaySlot={false}
@@ -212,7 +227,7 @@ export function OccupancyCalendar({
             slotLabelFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
             eventTimeFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
             nowIndicator
-            height={575}
+            height={activeView === 'listWeek' ? 'auto' : isMobileViewport ? 480 : 575}
             events={events}
             datesSet={handleDatesSet}
             noEventsContent="No reservations in this period."

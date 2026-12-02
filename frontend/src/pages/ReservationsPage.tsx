@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AlertBanner, Button } from '../components/ui'
 import { BookingForm } from '../features/reservations/BookingForm'
@@ -38,7 +38,11 @@ export function ReservationsPage() {
 
   const { sessionRejected, isCreatingSession, startFreshSession } = useBookingSession()
   const [freshSessionError, setFreshSessionError] = useState<string | null>(null)
-  const [calendarFocus, setCalendarFocus] = useState<{ date: string; key: number } | null>(null)
+  const [calendarFocus, setCalendarFocus] = useState<{
+    date: string
+    scrollTime?: string
+    key: number
+  } | null>(null)
 
   const {
     data: chargers = [],
@@ -49,10 +53,16 @@ export function ReservationsPage() {
   const { data: ownReservations = [] } = useOwnReservations()
 
   const [manualChargerId, setManualChargerId] = useState<string>(rawChargerId ?? '')
+  useEffect(() => {
+    setManualChargerId(rawChargerId ?? '')
+  }, [rawChargerId])
+
   const selectedChargerId =
     manualChargerId && chargers.some((c) => c.id === manualChargerId)
       ? manualChargerId
       : (chargers[0]?.id ?? '')
+
+  const prefillKey = `${preselectedStartAt ?? ''}|${preselectedDurationHours ?? ''}|${rawChargerId ?? ''}`
 
   const initialCalendarDate = preselectedStartAt
     ? getUkIsoDateFromInstant(preselectedStartAt)
@@ -106,6 +116,7 @@ export function ReservationsPage() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[440px_1fr]">
         <BookingForm
+          key={prefillKey}
           chargers={chargers}
           isLoadingChargers={isLoadingChargers}
           chargersError={chargersError}
@@ -119,6 +130,7 @@ export function ReservationsPage() {
           onBookingCreated={(created) =>
             setCalendarFocus({
               date: getUkIsoDateFromInstant(created.startAt),
+              scrollTime: getInitialCalendarScrollTime(created.startAt),
               key: Date.now(),
             })
           }

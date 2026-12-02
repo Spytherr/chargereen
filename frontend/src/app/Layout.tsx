@@ -1,6 +1,7 @@
 import { BarChart3, CalendarClock, Moon, Sun, Zap } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { RouteErrorBoundary } from '../components/RouteErrorBoundary'
 import { cn } from '../lib/cn'
 import { useTheme } from '../lib/theme'
 
@@ -152,12 +153,19 @@ function SlidingNavTabs({
           className={({ isActive }) =>
             cn(
               'relative z-10 inline-flex items-center justify-center rounded-full font-semibold transition-colors duration-200',
-              mobile ? 'min-h-10 gap-1.5 px-2.5 py-2 text-xs' : 'gap-2 px-4 py-2 text-sm',
+              mobile
+                ? 'min-h-10 gap-1 px-1.5 py-2 text-[11px] min-[400px]:gap-1.5 min-[400px]:px-2.5 min-[400px]:text-xs'
+                : 'gap-2 px-4 py-2 text-sm',
               isActive ? 'text-white' : 'text-ink-muted hover:text-ink',
             )
           }
         >
-          <Icon className={mobile ? 'h-3.5 w-3.5 shrink-0' : 'h-4 w-4 shrink-0'} aria-hidden="true" />
+          <Icon
+            className={
+              mobile ? 'hidden h-3.5 w-3.5 shrink-0 min-[380px]:block' : 'h-4 w-4 shrink-0'
+            }
+            aria-hidden="true"
+          />
           <span className="truncate">{label}</span>
         </NavLink>
       ))}
@@ -175,7 +183,7 @@ function ThemeToggle() {
       onClick={toggleTheme}
       aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-ink-muted transition-colors hover:border-border-strong hover:bg-surface-subtle hover:text-ink"
+      className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-ink-muted transition-colors hover:border-border-strong hover:bg-surface-subtle hover:text-ink md:h-9 md:w-9"
     >
       {isDark ? (
         <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
@@ -187,6 +195,25 @@ function ThemeToggle() {
 }
 
 export function Layout() {
+  const { pathname, search } = useLocation()
+  const isFirstRenderRef = useRef(true)
+
+  useEffect(() => {
+    if (isFirstRenderRef.current) {
+      isFirstRenderRef.current = false
+      return
+    }
+    try {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
+    } catch {
+      try {
+        window.scrollTo(0, 0)
+      } catch {
+        // Ignore environments (e.g. jsdom) where window.scrollTo is not implemented.
+      }
+    }
+  }, [pathname])
+
   return (
     <div className="flex min-h-screen flex-col">
       <a
@@ -197,11 +224,11 @@ export function Layout() {
       </a>
 
       <header className="sticky top-0 z-30 bg-canvas/75 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[88rem] items-center justify-between gap-4 px-4 py-3.5 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr] lg:px-10">
+        <div className="mx-auto flex max-w-[88rem] items-center justify-between gap-4 px-4 py-2 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr] md:py-3.5 lg:px-10">
           <Link
             to="/home"
             aria-label="Chargereen"
-            className="group justify-self-start rounded-lg font-[var(--font-display)] text-xl font-extrabold tracking-tight sm:text-2xl"
+            className="group justify-self-start rounded-lg font-display text-xl font-extrabold tracking-tight sm:text-2xl"
           >
             <span aria-hidden="true">
               <span className="text-ink transition-[color,text-shadow] duration-200 group-hover:[text-shadow:0_0_12px_rgba(27,125,90,0.28)] dark:group-hover:text-white dark:group-hover:[text-shadow:0_0_14px_rgba(248,250,252,0.45)]">
@@ -229,7 +256,7 @@ export function Layout() {
           </div>
         </div>
 
-        <div className="px-4 pb-3 md:hidden">
+        <div className="px-4 pb-2.5 md:hidden">
           <SlidingNavTabs
             ariaLabel="Mobile navigation"
             mobile
@@ -242,7 +269,9 @@ export function Layout() {
         id="main-content"
         className="mx-auto flex w-full max-w-[88rem] flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8 lg:px-10"
       >
-        <Outlet />
+        <RouteErrorBoundary resetKey={`${pathname}${search}`}>
+          <Outlet />
+        </RouteErrorBoundary>
       </main>
 
       <footer className="mt-10 bg-canvas">

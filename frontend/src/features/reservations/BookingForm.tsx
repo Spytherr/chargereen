@@ -88,11 +88,12 @@ export function BookingForm({
   sessionRejected,
   onBookingCreated,
 }: BookingFormProps) {
-  const initial = getInitialFields(preselectedStartAt, preselectedDurationHours)
+  const [initial] = useState(() => getInitialFields(preselectedStartAt, preselectedDurationHours))
   const [date, setDate] = useState(initial.date)
   const [time, setTime] = useState(initial.time)
   const [ambiguousUtc, setAmbiguousUtc] = useState(initial.ambiguousUtc)
   const [durationHours, setDurationHours] = useState(initial.durationHours)
+  const [hasEditedPrefill, setHasEditedPrefill] = useState(false)
   const [clientError, setClientError] = useState<string | null>(null)
   const [lastCreated, setLastCreated] = useState<ReservationResponse | null>(null)
 
@@ -114,6 +115,7 @@ export function BookingForm({
   function handleDateChange(nextDate: string) {
     setDate(nextDate)
     setAmbiguousUtc('')
+    setHasEditedPrefill(true)
     setClientError(null)
     setLastCreated(null)
     createReservation.reset()
@@ -122,6 +124,7 @@ export function BookingForm({
   function handleTimeChange(nextTime: string) {
     setTime(nextTime)
     setAmbiguousUtc('')
+    setHasEditedPrefill(true)
     setClientError(null)
     setLastCreated(null)
     createReservation.reset()
@@ -129,6 +132,7 @@ export function BookingForm({
 
   function handleDurationChange(nextHours: number) {
     setDurationHours(nextHours)
+    setHasEditedPrefill(true)
     setClientError(null)
     setLastCreated(null)
     createReservation.reset()
@@ -207,7 +211,7 @@ export function BookingForm({
       </CardHeader>
 
       <CardContent>
-        {initial.isPreselected && !lastCreated && (
+        {initial.isPreselected && !hasEditedPrefill && !lastCreated && (
           <div
             role="status"
             className="mb-5 flex items-start gap-2.5 rounded-xl border border-emerald-border bg-emerald-soft/70 px-3.5 py-2.5 text-xs leading-relaxed text-emerald-ink"
@@ -265,7 +269,9 @@ export function BookingForm({
                       aria-checked={selected}
                       onClick={() => {
                         onSelectCharger(charger.id)
+                        setHasEditedPrefill(true)
                         setClientError(null)
+                        setLastCreated(null)
                         createReservation.reset()
                       }}
                       className={cn(
@@ -306,7 +312,7 @@ export function BookingForm({
                   value={date}
                   onChange={(e) => handleDateChange(e.target.value)}
                   required
-                  className="min-h-11 w-full rounded-xl border border-border-strong bg-canvas px-3 py-2 text-sm font-medium text-ink tabular-nums focus:border-emerald-brand"
+                  className="min-h-11 w-full min-w-0 max-w-full rounded-xl border border-border-strong bg-canvas px-3 py-2 text-base font-medium text-ink tabular-nums focus:border-emerald-brand sm:text-sm"
                 />
               </div>
 
@@ -321,7 +327,7 @@ export function BookingForm({
                   value={time}
                   onChange={(e) => handleTimeChange(e.target.value)}
                   required
-                  className="min-h-11 w-full rounded-xl border border-border-strong bg-canvas px-3 py-2 text-sm font-medium text-ink tabular-nums focus:border-emerald-brand"
+                  className="min-h-11 w-full min-w-0 max-w-full rounded-xl border border-border-strong bg-canvas px-3 py-2 text-base font-medium text-ink tabular-nums focus:border-emerald-brand sm:text-sm"
                 />
               </div>
             </div>
